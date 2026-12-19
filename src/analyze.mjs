@@ -1,4 +1,4 @@
-import { detectTones, measure } from './detector.mjs'
+import { detectTones, measure } from './detector.mjs?v=5'
 import { audioStart } from './timing.mjs'
 import { extractAudio, decodePackets } from './audio-track.mjs'
 

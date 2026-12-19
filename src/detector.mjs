@@ -89,22 +89,37 @@ export function toneMeter(rate, frequency = 1000, sensitivity = 50) {
 }
 
 export function toneOnsets(levels, stepMs, sensitivity = 50) {
-  if (!levels.length) return []
   const scale = thresholdScale(sensitivity)
-  const gate = Math.max(.0001 * scale, percentile(levels, .97) * .12 * scale,
-    percentile(levels, .5) * 4 * Math.sqrt(scale))
+  const floor = .0001 * scale
+  const contrast = 4 * Math.sqrt(scale)
   const tones = []
-  let start = -1, last = -1, hits = 0
-  for (let i = 0; i < levels.length; i++) {
-    if (levels[i] > gate) {
-      if (start < 0) start = i
-      last = i
-      hits++
-    } else if (start >= 0 && i - last >= 5) {
-      if (hits >= 9 && last - start <= 85) tones.push(start * stepMs)
-      start = -1
-      hits = 0
+  let peak = 0, quiet = 0, release = floor
+  // A tone already present at the buffer boundary has no observed onset.
+  for (let i = 1; i < levels.length; i++) {
+    if (peak) {
+      // Stay latched through momentary gaps and the decay of a ringing tone.
+      peak = Math.max(peak, levels[i])
+      quiet = levels[i] <= Math.max(release, peak * .1) ? quiet + 1 : 0
+      if (quiet * stepMs >= 40) peak = 0
+      continue
     }
+    if (levels[i] <= floor || i + 3 >= levels.length) continue
+
+    // Compare with the preceding 100 ms, so a loud beep elsewhere in the
+    // recording cannot mask this one. Levels have already passed pitch checks.
+    const background = median(levels.slice(Math.max(0, i - 20), i))
+    const gate = Math.max(floor, background * contrast)
+    if (levels[i] <= gate) continue
+
+    // Confirm four of five 5 ms windows, retaining the first window's time.
+    // A click alone cannot confirm a tone. No trailing edge is required.
+    const attack = levels.slice(i, i + 5)
+    const threshold = Math.max(gate, Math.max(...attack) * .12 * Math.sqrt(scale))
+    if (levels[i] <= threshold || attack.filter(value => value > threshold).length < 4) continue
+    tones.push(i * stepMs)
+    release = Math.max(floor, background * 1.5)
+    peak = levels[i]
+    quiet = 0
   }
   return tones
 }

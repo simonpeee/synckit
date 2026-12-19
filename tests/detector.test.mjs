@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { detectFlashes, detectTones, measure } from '../src/detector.mjs'
+import { detectFlashes, detectTones, measure, toneOnsets } from '../src/detector.mjs'
 import { audioStart } from '../src/timing.mjs'
 import { LiveSession, toneDb } from '../src/live.mjs'
 
@@ -42,6 +42,44 @@ test('Any accepts pitches outside the preset list and rejects broadband noise', 
     assert.ok(Math.abs(result.delayMs + 95) <= 5)
   }
   assert.deepEqual(audio(0, 48000, 0, 'any'), [])
+})
+
+test('short beeps and tones with long tails register at the leading edge at both sensitivity limits', () => {
+  for (const frequency of [500, 1000, 2000, 'any']) {
+    const samples = new Float32Array(48000 * 2)
+    const hz = frequency === 'any' ? 1350 : frequency
+    for (const [start, duration, volume] of [[100, 30, .4], [600, 650, .3], [1600, 100, .006]]) {
+      for (let i = 0; i < duration * 48; i++) {
+        samples[start * 48 + i] = volume * Math.sin(2 * Math.PI * hz * i / 48000)
+      }
+    }
+    for (const sensitivity of [0, 50, 100]) {
+      assert.deepEqual(detectTones(samples, 48000, frequency, sensitivity), [100, 600, 1600])
+    }
+  }
+})
+
+test('a live tone is confirmed before it ends and does not retrigger during brief dropouts', () => {
+  const levels = new Array(100).fill(0)
+  levels.fill(.2, 20, 90)
+  levels[22] = 0
+  levels.fill(0, 40, 46)
+  assert.deepEqual(toneOnsets(levels.slice(0, 26), 5), [100])
+  assert.deepEqual(toneOnsets(levels, 5), [100])
+})
+
+test('isolated clicks and very brief spikes are not tones even at maximum sensitivity', () => {
+  const levels = new Array(200).fill(0)
+  levels[20] = 1
+  levels.fill(.7, 100, 102)
+  assert.deepEqual(toneOnsets(levels, 5, 100), [])
+})
+
+test('repeated rises above a steady pitched background do not require silence', () => {
+  const levels = new Array(500).fill(.01)
+  levels.fill(.07, 100, 130)
+  levels.fill(.07, 300, 330)
+  assert.deepEqual(toneOnsets(levels, 5), [500, 1500])
 })
 
 test('live readings start with one pair, update, and expire after signal loss', () => {

@@ -1,5 +1,5 @@
-import { analyze, defaultRegion, fitRegion } from './analyze.mjs'
-import { LiveSession, monitor, openCapture, previewLayout, signalGraph, trackSettings } from './live.mjs?v=4'
+import { analyze, defaultRegion, fitRegion } from './analyze.mjs?v=5'
+import { LiveSession, monitor, openCapture, previewLayout, signalGraph, trackSettings } from './live.mjs?v=5'
 
 const $ = selector => document.querySelector(selector)
 const preview = $('#preview')

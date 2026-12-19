@@ -1,5 +1,5 @@
-import { lightSampler } from './analyze.mjs'
-import { detectFlashes, matchPulses, toneMeter, toneOnsets } from './detector.mjs'
+import { lightSampler } from './analyze.mjs?v=5'
+import { detectFlashes, matchPulses, toneMeter, toneOnsets } from './detector.mjs?v=5'
 
 export async function openCapture(devices, { live, camera, audio, signal }) {
   const video = {
@@ -293,7 +293,7 @@ export function monitor(video, audio, stream, frequency, update, draw, region, s
       consume(samples, Math.round(audio.currentTime * rate))
     }
     const origin = (cursor - levels.length * meter.size) * 1000 / rate
-    if (now - lastUpdate >= 150) {
+    if (now - lastUpdate >= 75) {
       lastUpdate = now
       const tones = toneOnsets(levels, meter.stepMs, toneSensitivity).map(ms => ms + origin)
       reading = session.read(frames, tones, nowMs, sensitivity.flash)
@@ -423,8 +423,7 @@ export function signalGraph(canvas) {
     const firstLevel = Math.max(0, Math.floor((startMs - origin) / stepMs))
     trace(levels, firstLevel, i => origin + i * stepMs, levelY, sound)
 
-    // Mark confirmed onsets at their measured times, even though the detector
-    // cannot confirm a pulse until its trailing edge arrives.
+    // Mark the measured leading edge, even when confirmation arrives later.
     function mark(ms, row, color) {
       ctx.beginPath()
       ctx.arc(x(ms), row, 3.7, 0, 2 * Math.PI)
