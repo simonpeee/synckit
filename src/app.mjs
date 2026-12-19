@@ -1,5 +1,5 @@
 import { analyze, defaultRegion, fitRegion } from './analyze.mjs?v=0.2'
-import { LiveSession, matchSummary, monitor, openCapture, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.4'
+import { correctedDelay, LiveSession, matchSummary, monitor, openCapture, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.12'
 
 const $ = selector => document.querySelector(selector)
 const preview = $('#preview')
@@ -50,6 +50,35 @@ try {
   if (saved) Object.assign(region, fitRegion(saved))
 } catch { /* Use the center of the frame when storage is unavailable. */ }
 let liveMode = true
+const offsets = { live: 0, video: 0 }
+try {
+  const saved = JSON.parse(localStorage.getItem('synckit-offsets'))
+  for (const key of Object.keys(offsets)) {
+    const value = saved?.[key]
+    if (Number.isFinite(value) && Math.abs(value) <= 650) offsets[key] = correctedDelay(value, 0)
+  }
+} catch { /* Use uncorrected timing. */ }
+
+function displayOffset() {
+  const value = offsets[liveMode ? 'live' : 'video']
+  $('#offsetValue').textContent = signedMs(value)
+  $('#offsetAmount').value = Math.abs(value)
+  $('#offsetDirection').value = value < 0 ? '-1' : '1'
+  $('#offsetHelp').textContent = 'For ' + (liveMode ? 'Live' : 'Video') +
+    ', first measure a known in-sync event with the offset at zero. Enter the result and choose whether audio was early or late.'
+}
+function saveOffset(value) {
+  offsets[liveMode ? 'live' : 'video'] = value
+  try { localStorage.setItem('synckit-offsets', JSON.stringify(offsets)) } catch {}
+  displayOffset()
+  $('#calibration').close()
+}
+$('#offsetForm').onsubmit = event => {
+  event.preventDefault()
+  saveOffset($('#offsetAmount').valueAsNumber * Number($('#offsetDirection').value))
+}
+$('#clearOffset').onclick = () => saveOffset(0)
+displayOffset()
 let fillPreview = true
 let liveCamera
 let current
@@ -69,17 +98,20 @@ function describe(ms) {
 }
 
 function saveMeasurement(delayMs, tone, live) {
-  history.unshift({ delayMs, date: Date.now(), tone, live })
+  history.unshift({ delayMs, date: Date.now(), tone, live, offset: live ? offsets.live : offsets.video })
   history.length = Math.min(history.length, 20)
   saveHistory()
 }
 
 function showResult({ delayMs, count }, live = false) {
+  const offset = live ? offsets.live : offsets.video
+  delayMs = correctedDelay(delayMs, offset)
   const tone = frequency.selectedOptions[0].text
   saveMeasurement(delayMs, tone, live)
   $('#value').textContent = Math.abs(delayMs) + ' ms'
   $('#direction').textContent = describe(delayMs)
   $('#matches').textContent = count + ' pairs matched · ' + tone + (live ? ' · Live' : '')
+  if (offset) $('#matches').textContent += ' · Offset ' + signedMs(offset)
   $('#result .fine').textContent = live
     ? 'Live estimates include camera and microphone latency. Confirm with a recorded video before making a fine adjustment.'
     : 'This is an estimate. Camera timing and sound travel can affect the result. Test again after adjusting.'
@@ -99,24 +131,38 @@ function signedMs(ms) {
 function showReport(matches) {
   const dialog = $('#report')
   const list = $('#matchList')
-  const { average, min, max } = matchSummary(matches)
+  const { average, min, max, outliers } = matchSummary(matches)
   const pitch = value => value === 'any' ? 'Any' : value + ' Hz'
   const tone = matches.every(m => m.frequency === matches[0].frequency) ? pitch(matches[0].frequency) : 'Mixed'
-  saveMeasurement(Math.round(average * 10) / 10, tone, true)
+  const adjust = value => correctedDelay(value, offsets.live)
+  saveMeasurement(adjust(average), tone, true)
   $('#reportCount').textContent = matches.length + ' matches · ' + tone + ' · Average saved to History'
-  $('#meanDelay').textContent = signedMs(average)
-  $('#minDelay').textContent = signedMs(min)
-  $('#maxDelay').textContent = signedMs(max)
+  $('#meanDelay').textContent = signedMs(adjust(average))
+  $('#minDelay').textContent = signedMs(adjust(min))
+  $('#maxDelay').textContent = signedMs(adjust(max))
+  $('#plotNote').textContent = (offsets.live ? 'Offset ' + signedMs(offsets.live) +
+    ' applied to delays. Graphs show original timing. ' : '') + 'Time in ms from the flash. Dots mark each onset.'
+  const excluded = outliers.filter(Boolean).length
+  $('#outlierNote').hidden = !excluded
+  $('#outlierNote').textContent = 'Average uses ' + (matches.length - excluded) + ' of ' + matches.length +
+    ' matches. Min and max include all matches.'
   // Give every plot the same time scale, with the flash at zero.
   const span = Math.ceil((Math.max(Math.abs(min), Math.abs(max)) + 75) / 250) * 250
   const plots = matches.map((match, i) => {
     const heading = document.createElement('h3')
     const delta = document.createElement('strong')
-    delta.textContent = signedMs(match.delay)
-    heading.append('Match ' + (i + 1) + ' · ' + pitch(match.frequency), delta)
+    delta.textContent = signedMs(adjust(match.delay))
+    const label = document.createElement('span')
+    label.textContent = 'Match ' + (i + 1) + ' · ' + pitch(match.frequency)
+    if (outliers[i]) {
+      const badge = document.createElement('small')
+      badge.textContent = 'Outlier'
+      label.append(' ', badge)
+    }
+    heading.append(label, delta)
     const canvas = document.createElement('canvas')
     canvas.setAttribute('role', 'img')
-    canvas.setAttribute('aria-label', 'Flash at 0 ms, tone at ' + delta.textContent)
+    canvas.setAttribute('aria-label', 'Flash at 0 ms, tone at ' + signedMs(match.delay))
     list.append(heading, canvas)
     const draw = signalGraph(canvas, match, span)
     return () => draw(match.frames, match.levels, match.origin, match.stepMs, match.flash + span,
@@ -137,12 +183,13 @@ function renderHistory() {
   $('#summary').textContent = history.length ? 'Recent measurements on this device' : 'Your measurements will appear here after your first test.'
   $('#clear').hidden = !history.length
   $('#entries').replaceChildren()
-  for (const { delayMs, date, tone, live } of history) {
+  for (const { delayMs, date, tone, live, offset } of history) {
     const entry = document.createElement('div')
     entry.className = 'entry'
     const label = document.createElement('span')
     label.textContent = new Date(date).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
     if (tone) label.append(document.createElement('br'), (live ? 'Live' : 'Video') + ' · ' + tone)
+    if (offset) label.append(document.createElement('br'), 'Offset ' + signedMs(offset))
     const value = document.createElement('strong')
     value.textContent = Math.abs(delayMs) + ' ms · ' + describe(delayMs)
     entry.append(label, value)
@@ -168,6 +215,7 @@ for (const button of document.querySelectorAll('[data-open]')) {
     button.closest('dialog')?.close()
     const target = button.dataset.open
     if (target === 'history') renderHistory()
+    if (target === 'calibration') displayOffset()
     if (target === 'diagnostics') updateDiagnostics(current, true)
     $('#' + target).showModal()
   }
@@ -190,6 +238,7 @@ function state(name) {
   $('#start').hidden = $('#import').hidden = !idle || liveMode
   $('#goLive').hidden = !idle || !liveMode
   $('#autoStop').hidden = !idle || !liveMode
+  $('#editOffset').hidden = !idle
   $('#livePanel').hidden = $('#stopLive').hidden = !live
   $('#reference').hidden = !idle
   $('#videoMode').disabled = $('#liveMode').disabled = !idle
@@ -210,6 +259,7 @@ function state(name) {
 
 function setMode(live) {
   liveMode = live
+  displayOffset()
   $('#videoMode').setAttribute('aria-pressed', String(!live))
   $('#liveMode').setAttribute('aria-pressed', String(live))
   state('idle')
@@ -453,7 +503,8 @@ function updateLive(session, readingData) {
   if (preview.videoWidth !== previewWidth || preview.videoHeight !== previewHeight) showSampleBox()
   const stable = !silent && estimate && estimate.count >= 3
   session.result = stable ? { delayMs: estimate.delayMs, count: matched } : null
-  const reading = silent ? 'No mic signal' : estimate ? Math.abs(estimate.delayMs) + ' ms · ' + describe(estimate.delayMs) : 'Listening…'
+  const delay = estimate && correctedDelay(estimate.delayMs, offsets.live)
+  const reading = silent ? 'No mic signal' : estimate ? Math.abs(delay) + ' ms · ' + describe(delay) : 'Listening…'
   $('#micDb').textContent = (micDb <= -80 ? '≤−80' : Math.round(micDb)) + ' dBFS'
   $('#retryMic').hidden = !silent
   if ($('#liveValue').textContent !== reading) $('#liveValue').textContent = reading

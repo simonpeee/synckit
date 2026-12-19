@@ -1,5 +1,5 @@
 import { lightSampler } from './analyze.mjs?v=0.2'
-import { detectFlashes, matchPulses, toneMeter, toneOnsets } from './detector.mjs?v=0.2'
+import { detectFlashes, matchPulses, median, toneMeter, toneOnsets } from './detector.mjs?v=0.11'
 
 export async function openCapture(devices, { live, camera, audio, signal }) {
   const video = {
@@ -49,10 +49,21 @@ export function previewLayout(videoWidth, videoHeight, viewWidth, viewHeight, re
 
 const bufferMs = 9500
 
+export function correctedDelay(measuredMs, offsetMs) {
+  return Math.round((measuredMs - offsetMs) * 10) / 10 || 0
+}
+
 export function matchSummary(matches) {
   const delays = matches.map(match => match.delay)
+  const center = median(delays)
+  const deviations = delays.map(delay => Math.abs(delay - center))
+  // Keep a minimum tolerance for frame jitter even if most delays are identical.
+  const tolerance = Math.max(20, 3 * median(deviations))
+  const outliers = deviations.map(deviation => deviation > tolerance)
+  const included = delays.filter((_, i) => !outliers[i])
   return {
-    average: delays.reduce((sum, ms) => sum + ms, 0) / delays.length,
+    average: included.reduce((sum, ms) => sum + ms, 0) / included.length,
+    outliers,
     min: Math.min(...delays),
     max: Math.max(...delays)
   }

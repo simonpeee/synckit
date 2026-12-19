@@ -34,6 +34,12 @@ Tap **Detection Area** on the preview. Tap the flashing part of the image or dra
 
 The selection is saved as a fraction of the full video frame on this device. Before capture, a grid represents the frame. During Live, recording or import analysis, the editor shows a snapshot. Applying an area in Live restarts the delay estimate and keeps the session totals. Recording continues while editing. Opening the editor during file analysis restarts analysis from the beginning on close.
 
+### Calibration offset
+
+Before starting, select **Live** or **Video** and tap **Calibration offset**. Clear the offset before measuring a known synchronized event. Enter the measured delay in milliseconds and choose **Early** or **Late**. For example, if your reference measured 30 ms late, a subsequent reading of 45 ms late becomes 15 ms late.
+
+Each mode saves its own offset on this device. The correction applies to displayed delays, adjustment advice and new History entries. Graphs retain the original timestamps. Changing the offset leaves previous results unchanged.
+
 ### Sensitivity
 
 Tap **Sensitivity** during Live or the sliders icon next to the frequency before starting a test. Raise **Flash** for dim flashes or **Tone** for quiet beeps. Lower the corresponding slider if extra detections appear. Both start at 50%.
@@ -48,7 +54,9 @@ You can switch tone frequencies during Live. The graph and delay estimate start 
 
 Before starting Live, choose **6** or **10** under **Auto stop** to end capture after that many matched pairs. **Manual** is the default. **Reset** starts the count over. **Cancel** discards the run.
 
-At the target, the summary shows the average, minimum and maximum audio delay across the run. Each graph uses the flash as zero. Positive values mean the tone arrived late and negative values mean it arrived early. History saves the average. The individual graphs only remain available until you close the summary.
+At the target, the summary shows the average, minimum and maximum audio delay across the run. The average saved to History excludes matches farther from the median than the larger of 20 ms or three median absolute deviations. These matches are labeled **Outlier** and still count toward the minimum and maximum.
+
+Each graph uses the flash as zero. Positive values mean the tone arrived late and negative values mean it arrived early. The individual graphs only remain available until you close the summary.
 
 The preview shows a purple **Flash** or teal **Tone** badge for about half a second after each detection. They appear independently. Use the graph dots to compare onset times, since the badges appear after confirmation.
 

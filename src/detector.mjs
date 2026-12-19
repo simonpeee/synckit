@@ -3,7 +3,7 @@ function percentile(values, fraction) {
   return sorted[Math.floor((sorted.length - 1) * fraction)]
 }
 
-function median(values) {
+export function median(values) {
   const sorted = [...values].sort((a, b) => a - b)
   const middle = Math.floor(sorted.length / 2)
   return (sorted[middle] + sorted[sorted.length - 1 - middle]) / 2

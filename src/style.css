@@ -2,7 +2,7 @@
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
   color: #191928;
   background: #f7f7fb;
-  --purple: #8b43ff;
+  --purple: #6a1fe4;
   --muted: #636476;
   --threshold: #ae5600;
   --border: #e3e3ed;
@@ -141,7 +141,7 @@ main:has([data-state="live"]) > :is(h1, .intro) { display: none }
   overflow: hidden;
   isolation: isolate;
   background:
-    radial-gradient(ellipse 85% 95% at top left, var(--purple), transparent),
+    radial-gradient(ellipse 85% 95% at top left, #8b43ff, transparent),
     radial-gradient(ellipse 85% 95% at top right, #f02c79, transparent),
     radial-gradient(ellipse 85% 95% at bottom left, #123da5, transparent),
     radial-gradient(ellipse 85% 95% at bottom right, #000, transparent),
@@ -188,7 +188,7 @@ main:has([data-state="live"]) > :is(h1, .intro) { display: none }
 }
 #areaImage { display: block; width: auto; max-width: 100%; max-height: 37vh; max-height: 37svh; pointer-events: none }
 #selection {
-  background: #8b43ff22; box-shadow: 0 0 0 1px var(--purple), 0 0 0 1000px #100b2666, inset 0 0 0 1px var(--purple);
+  background: #6a1fe422; box-shadow: 0 0 0 1px var(--purple), 0 0 0 1000px #100b2666, inset 0 0 0 1px var(--purple);
   cursor: move; pointer-events: auto;
 }
 .areaTools, .dimension { display: flex; align-items: center; justify-content: space-between }
@@ -259,7 +259,15 @@ progress { width: 50%; accent-color: var(--purple); height: 8px }
 #autoStop label:has(:checked) { color: var(--purple); background: white; box-shadow: 0 1px 4px #1919281a }
 #autoStop label:has(:focus-visible) { outline: 2px solid var(--purple) }
 .actions { gap: 14px; margin-top: 20px }
-#autoStop:not([hidden]) + .actions { margin-top: 12px }
+#editOffset { width: 100%; min-height: 44px; margin-top: 4px; padding: 0 10px; font-size: 14px }
+#editOffset span { margin-left: auto; color: var(--purple) }
+#editOffset svg { width: 16px; color: var(--muted) }
+#editOffset:not([hidden]) + .actions { margin-top: 6px }
+#offsetForm label { font-size: 14px; font-weight: 600 }
+.offsetInputs { display: flex; gap: 10px; margin: 8px 0 14px }
+.offsetInputs > * { min-width: 0; flex: 1; font: inherit; font-size: 16px; padding: 12px;
+  border-radius: 12px; border: 1px solid var(--border); background: white; color: inherit }
+#clearOffset { color: var(--purple); margin: 8px auto 0; min-height: 44px }
 .primary, .secondary {
   height: 60px;
   border-radius: 16px;
@@ -269,7 +277,7 @@ progress { width: 50%; accent-color: var(--purple); height: 8px }
 }
 .primary {
   background: var(--purple); color: #fff;
-  box-shadow: 0 4px 9px #8b43ff22, inset 0 1px 1px #ffffff33;
+  box-shadow: 0 4px 9px #6a1fe422, inset 0 1px 1px #ffffff33;
 }
 .primary svg { width: 23px; height: 23px }
 .secondary, #reference { background: white; border: 1px solid var(--border); box-shadow: 0 2px 4px #11133305 }
@@ -313,6 +321,7 @@ dialog .close { position: absolute; top: 15px; right: 15px }
 #matchList h3 { border-top: 1px solid var(--border); padding: 13px 0; margin: 8px 0 0;
   display: flex; justify-content: space-between; font-size: 15px; gap: 6px; flex-wrap: wrap }
 #matchList canvas { width: 100%; height: 136px; display: block }
+#matchList small { color: #894100; background: #fff0dd; padding: 3px 6px; border-radius: 6px }
 h2 { font-size: 25px; letter-spacing: -.04em; margin-bottom: 20px }
 h3 { font-size: 18px; margin-top: 20px }
 dialog p, ol { font-size: 16px; line-height: 1.5; margin: 10px 0; color: #555568 }

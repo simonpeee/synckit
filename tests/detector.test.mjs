@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { detectFlashes, detectTones, measure, toneOnsets } from '../src/detector.mjs'
 import { audioStart } from '../src/timing.mjs'
-import { LiveSession, matchSummary, toneDb } from '../src/live.mjs'
+import { correctedDelay, LiveSession, matchSummary, toneDb } from '../src/live.mjs'
 
 const pulses = [1000, 2500, 4000, 5500, 7000, 8500]
 function video(onsets = pulses) {
@@ -96,6 +96,27 @@ test('live readings start with one pair, update, and expire after signal loss', 
   assert.equal(new LiveSession().read(video(), [], 9500).estimate, null)
 })
 
+test('calibration subtracts the signed reference delay and preserves tenths of a millisecond', () => {
+  assert.equal(correctedDelay(30, 30), 0)
+  assert.equal(correctedDelay(20, 30), -10)
+  assert.equal(correctedDelay(-20, -45.5), 25.5)
+  assert.equal(correctedDelay(-15, 0), -15)
+})
+
+test('the average excludes early and late outliers but keeps the full range and original order', () => {
+  const delays = [-310, -18, -22, -19, -21, -20, 180, -17, -23, -20]
+  assert.deepEqual(matchSummary(delays.map(delay => ({ delay }))), {
+    average: -20, min: -310, max: 180,
+    outliers: [true, false, false, false, false, false, true, false, false, false]
+  })
+})
+
+test('repeated delays retain ordinary jitter up to 20 ms and flag larger deviations', () => {
+  const result = matchSummary([50, 50, 50, 50, 70, 71].map(delay => ({ delay })))
+  assert.equal(result.average, 54)
+  assert.deepEqual(result.outliers, [false, false, false, false, false, true])
+})
+
 test('auto stop retains exactly the requested matches and their graph data across buffer changes', () => {
   for (const limit of [6, 10]) {
     const session = new LiveSession(limit)
@@ -110,7 +131,9 @@ test('auto stop retains exactly the requested matches and their graph data acros
     frames.length = samples.levels.length = 0
     assert.equal(session.totals.matched, limit)
     assert.equal(session.matches.length, limit)
-    assert.deepEqual(matchSummary(session.matches), { average: 25, min: -50, max: 100 })
+    assert.deepEqual(matchSummary(session.matches), {
+      average: 25, min: -50, max: 100, outliers: new Array(limit).fill(false)
+    })
     for (const match of session.matches) {
       assert.ok(match.frames.some(frame => frame.timeMs === match.flash))
       assert.equal(match.levels[(match.tone - match.origin) / match.stepMs], .2)
