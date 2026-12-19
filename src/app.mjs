@@ -1,5 +1,5 @@
 import { analyze, defaultRegion, fitRegion } from './analyze.mjs?v=0.2'
-import { correctedDelay, LiveSession, matchSummary, monitor, openCapture, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.12'
+import { correctedDelay, LiveSession, matchSummary, monitor, openCapture, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.13'
 
 const $ = selector => document.querySelector(selector)
 const preview = $('#preview')
@@ -141,13 +141,13 @@ function showReport(matches) {
   $('#minDelay').textContent = signedMs(adjust(min))
   $('#maxDelay').textContent = signedMs(adjust(max))
   $('#plotNote').textContent = (offsets.live ? 'Offset ' + signedMs(offsets.live) +
-    ' applied to delays. Graphs show original timing. ' : '') + 'Time in ms from the flash. Dots mark each onset.'
+    ' applied to delays and graphs. ' : '') + 'Time in ms from the flash. Dots mark each onset.'
   const excluded = outliers.filter(Boolean).length
   $('#outlierNote').hidden = !excluded
   $('#outlierNote').textContent = 'Average uses ' + (matches.length - excluded) + ' of ' + matches.length +
     ' matches. Min and max include all matches.'
   // Give every plot the same time scale, with the flash at zero.
-  const span = Math.ceil((Math.max(Math.abs(min), Math.abs(max)) + 75) / 250) * 250
+  const span = Math.ceil((Math.max(Math.abs(adjust(min)), Math.abs(adjust(max))) + 75) / 250) * 250
   const plots = matches.map((match, i) => {
     const heading = document.createElement('h3')
     const delta = document.createElement('strong')
@@ -162,9 +162,9 @@ function showReport(matches) {
     heading.append(label, delta)
     const canvas = document.createElement('canvas')
     canvas.setAttribute('role', 'img')
-    canvas.setAttribute('aria-label', 'Flash at 0 ms, tone at ' + signedMs(match.delay))
+    canvas.setAttribute('aria-label', 'Flash at 0 ms, tone at ' + delta.textContent)
     list.append(heading, canvas)
-    const draw = signalGraph(canvas, match, span)
+    const draw = signalGraph(canvas, match, offsets.live, span)
     return () => draw(match.frames, match.levels, match.origin, match.stepMs, match.flash + span,
       { flashTimes: [match.flash], toneTimes: [match.tone] })
   })
@@ -547,8 +547,11 @@ function startLive(session) {
   const { audio, stream } = session
   state('live')
   liveCamera = trackSettings(stream.getVideoTracks()[0])
+  $('#graphOffset').hidden = !offsets.live
+  $('#graphOffset').textContent = offsets.live ? 'Offset ' + signedMs(offsets.live) : ''
   session.monitor = monitor(preview, audio, stream, frequency.value,
-    reading => updateLive(session, reading), signalGraph($('#signalGraph'), sensitivity), region, sensitivity, session.detections)
+    reading => updateLive(session, reading), signalGraph($('#signalGraph'), sensitivity, offsets.live),
+    region, sensitivity, session.detections)
   const interrupted = () => {
     if (current !== session) return
     cancel()

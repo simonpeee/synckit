@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f7f7fb">
   <title>SyncKit — A/V sync test</title>
   <link rel="stylesheet" href="src/style.css?v=0.12">
-  <script type="module" src="src/app.mjs?v=0.12"></script>
+  <script type="module" src="src/app.mjs?v=0.13"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -29,7 +29,7 @@
 
   <header>
     <div class="bar">
-      <div class="brand"><svg><use href="#logo"/></svg><span>SyncKit <small class="version">v0.12</small></span></div>
+      <div class="brand"><svg><use href="#logo"/></svg><span>SyncKit <small class="version">v0.13</small></span></div>
       <nav aria-label="Tools">
         <button data-open="history"><svg><use href="#clock"/></svg>History</button>
         <button data-open="guide"><svg><use href="#help"/></svg>Guide</button>
@@ -95,9 +95,10 @@
         </div>
         <div class="traceKey">
           <span>Video flash <small>%</small></span>
+          <small id="graphOffset" hidden></small>
           <span>Mic <small id="micDb">≤−80 dBFS</small></span>
         </div>
-        <canvas id="signalGraph" role="img" aria-describedby="signals liveMinimumValue"
+        <canvas id="signalGraph" role="img" aria-describedby="signals liveMinimumValue graphOffset"
           aria-label="Last four seconds of screen brightness in percent and microphone level in dBFS. The dashed line marks the minimum tone level. Dots mark the start of each flash and tone."></canvas>
         <label class="dimension threshold">Min level
           <input type="range" id="liveMinimum" min="-80" max="0" value="-50" aria-label="Minimum tone level">

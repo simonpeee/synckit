@@ -71,8 +71,8 @@ export function matchSummary(matches) {
 
 // Keep a short strip of brightness and RMS samples, never the camera or audio data.
 function updateSnapshot(pair, frames, { levels, origin, stepMs }) {
-  const start = pair.flash - 750
-  const end = pair.flash + 750
+  const start = Math.min(pair.flash, pair.tone) - 750
+  const end = Math.max(pair.flash, pair.tone) + 750
   const first = Math.max(0, Math.floor((start - origin) / stepMs))
   const last = Math.ceil((end - origin) / stepMs) + 1
   pair.frames = frames.filter(frame => frame.timeMs >= start && frame.timeMs <= end)
@@ -141,7 +141,7 @@ export class LiveSession {
     // Fill in the decay while capture continues. Never delay the final stop.
     if (this.pendingPlots.length) {
       for (const plot of this.pendingPlots) updateSnapshot(plot, frames, samples)
-      this.pendingPlots = this.pendingPlots.filter(plot => nowMs < plot.flash + 750)
+      this.pendingPlots = this.pendingPlots.filter(plot => nowMs < Math.max(plot.flash, plot.tone) + 750)
     }
     return {
       ...this.totals,
@@ -403,7 +403,7 @@ export function toneDb(level) {
   return Math.min(0, 20 * Math.log10(Math.max(.0001, level)))
 }
 
-export function signalGraph(canvas, sensitivity, halfSpanMs = 0) {
+export function signalGraph(canvas, sensitivity, offsetMs = 0, halfSpanMs = 0) {
   const windowMs = halfSpanMs ? 2 * halfSpanMs : 4000
   const ctx = canvas.getContext('2d')
   const styles = getComputedStyle(canvas)
@@ -474,8 +474,10 @@ export function signalGraph(canvas, sensitivity, halfSpanMs = 0) {
     const startMs = nowMs - windowMs
     const firstFrame = frames.findIndex(frame => frame.timeMs >= startMs)
     if (firstFrame >= 0) trace(frames, Math.max(0, firstFrame - 1), i => frames[i].timeMs, lightY, flash)
-    const firstLevel = Math.max(0, Math.floor((startMs - origin) / stepMs))
-    trace(levels, firstLevel, i => origin + i * stepMs, levelY, sound)
+    // Shift the audio timeline only. Sample indices still use capture time.
+    const audioOrigin = origin - offsetMs
+    const firstLevel = Math.max(0, Math.floor((startMs - audioOrigin) / stepMs))
+    trace(levels, firstLevel, i => audioOrigin + i * stepMs, levelY, sound)
 
     const thresholdY = y(1 + sensitivity.minimumDb / 80)
     ctx.beginPath()
@@ -503,9 +505,10 @@ export function signalGraph(canvas, sensitivity, halfSpanMs = 0) {
       if (frame) mark(ms, lightY(frame), flash)
     }
     for (const ms of reading.toneTimes) {
-      if (ms < startMs) continue
+      const correctedMs = ms - offsetMs
+      if (correctedMs < startMs || correctedMs > nowMs) continue
       const level = levels[Math.round((ms - origin) / stepMs)]
-      if (level !== undefined) mark(ms, levelY(level), sound)
+      if (level !== undefined) mark(correctedMs, levelY(level), sound)
     }
     ctx.restore()
   }

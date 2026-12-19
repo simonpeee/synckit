@@ -38,7 +38,7 @@ The selection is saved as a fraction of the full video frame on this device. Bef
 
 Before starting, select **Live** or **Video** and tap **Calibration offset**. Clear the offset before measuring a known synchronized event. Enter the measured delay in milliseconds and choose **Early** or **Late**. For example, if your reference measured 30 ms late, a subsequent reading of 45 ms late becomes 15 ms late.
 
-Each mode saves its own offset on this device. The correction applies to displayed delays, adjustment advice and new History entries. Graphs retain the original timestamps. Changing the offset leaves previous results unchanged.
+Each mode saves its own offset on this device. The correction applies to displayed delays, adjustment advice and new History entries. Live and summary graphs shift the microphone trace and tone markers left for a Late offset or right for an Early offset. Flash timing stays fixed. Changing the offset leaves previous results unchanged.
 
 ### Sensitivity
 

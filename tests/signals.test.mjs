@@ -1,8 +1,34 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { detectTones, toneMeter } from '../src/detector.mjs'
-import { FrameTiming, LiveSession, micLevel, monitor, openCapture, playbackCounts, previewLayout, toneDb, trackSettings } from '../src/live.mjs'
+import { FrameTiming, LiveSession, micLevel, monitor, openCapture, playbackCounts, previewLayout, signalGraph, toneDb, trackSettings } from '../src/live.mjs'
 import { fitRegion, defaultRegion, lightSampler } from '../src/analyze.mjs'
+
+test('Live and summary plots shift the mic trace and marker together while keeping the flash fixed', t => {
+  globalThis.window = { devicePixelRatio: 1 }
+  globalThis.getComputedStyle = () => ({ getPropertyValue: () => '#000000' })
+  t.after(() => {
+    delete globalThis.window
+    delete globalThis.getComputedStyle
+  })
+  for (const span of [0, 250]) {
+    for (const offset of [-50, 0, 100]) {
+      const dots = [], lines = []
+      const context = new Proxy({
+        arc(x, y) { dots.push([x, y]) },
+        lineTo(x, y) { lines.push([x, y]) }
+      }, { get: (target, key) => target[key] ?? (() => {}) })
+      const canvas = { clientWidth: 460, clientHeight: 135, getContext: () => context }
+      const draw = signalGraph(canvas, { minimumDb: -50 }, offset, span)
+      draw([{ timeMs: 2000, light: 255 }], [.001, .1, 0], 2095, 5, span ? 2250 : 4000,
+        { flashTimes: [2000], toneTimes: [2100] })
+      assert.deepEqual(dots[0], [230, 10])
+      assert.equal(dots[1][1], 35)
+      assert.ok(Math.abs(dots[1][0] - 230 - (100 - offset) * 400 / (span * 2 || 4000)) < 1e-6)
+      assert.ok(lines.some(([x, y]) => x === dots[1][0] && y === dots[1][1]))
+    }
+  }
+})
 
 test('unavailable track and playback metadata do not interrupt Live diagnostics', () => {
   for (const read of [undefined, () => null, () => { throw new DOMException('Unsupported', 'NotSupportedError') }]) {
