@@ -80,7 +80,24 @@ h1 { font-size: clamp(34px, 5vw, 44px); line-height: 1.12; font-weight: 700; let
 .tone svg:last-child { left: auto; right: 10px; color: var(--muted) }
 #capture:not([data-state="idle"]) .settings { pointer-events: none }
 .settings :disabled { opacity: 1 }
-#livePanel { margin-top: 14px; padding: 14px 19px 18px; border-radius: 18px; border: 1px solid var(--border); background: white }
+#livePanel {
+  --flash: #6646e9;
+  --sound: #008279;
+  margin-top: 14px; padding: 9px 18px 16px; border-radius: 18px; border: 1px solid var(--border); background: white;
+}
+.traceKey, .traceKey span { display: flex; align-items: center }
+.traceKey {
+  justify-content: space-between; font-size: 14px; font-weight: 600;
+  padding-top: 13px; margin: 5px 0 6px; border-top: 1px solid #ececf3;
+}
+.traceKey span { color: var(--flash); gap: 5px }
+.traceKey span:last-child { color: var(--sound) }
+.traceKey small { font-size: 12px; font-weight: 500 }
+.traceKey span::before { content: ""; width: 15px; height: 3px; background: currentColor; border-radius: 2px }
+#signalGraph { display: block; width: 100%; height: clamp(144px, 20vh, 190px); margin-bottom: 7px }
+main:has([data-state="live"]) { margin-top: 18px }
+main:has([data-state="live"]) > :is(h1, .intro) { display: none }
+[data-state="live"] .viewer { width: 100%; height: clamp(170px, 29vh, 302px); aspect-ratio: auto }
 #liveValue { font-size: 24px; letter-spacing: -.04em; color: #5038ca }
 #reset { min-height: 44px; padding: 0 3px; color: var(--purple); font-size: 15px }
 #signals, #liveHint { line-height: 1.45; font-size: 14px }
@@ -230,6 +247,13 @@ dialog video { width: 100%; aspect-ratio: 16 / 9; background: #111; border-radiu
   .tone svg { left: 11px }
   .tone svg:last-child { right: 7px }
   #liveValue { font-size: 21px }
+  main:has([data-state="live"]) { margin-top: 12px }
+  [data-state="live"] .settings { margin-bottom: 10px }
+  [data-state="live"] .viewer { height: clamp(140px, 25svh, 250px) }
+  [data-state="live"] .actions { margin-top: 12px }
+  #livePanel { margin-top: 10px; padding: 4px 13px 12px }
+  .traceKey { font-size: 13px; padding-top: 11px; margin-top: 1px }
+  #signalGraph { height: clamp(130px, 19svh, 175px) }
   .viewer { --inset: 11px; aspect-ratio: 1.45; border-radius: 20px; background-size: auto 100% }
   #frame { inset: 18.5% 16% 25% }
   #frame i { width: 19px; height: 19px; border-width: 2px 0 0 2px }
@@ -258,4 +282,10 @@ dialog video { width: 100%; aspect-ratio: 16 / 9; background: #111; border-radiu
   .modes button { width: 74px }
   .tone select { padding-left: 13px }
   .tone svg:first-child { display: none }
+}
+@media (max-width: 650px) and (max-height: 740px) {
+  [data-state="live"] #frame { top: 42px }
+  [data-state="live"] .viewer { height: 140px }
+  [data-state="live"] .actions { margin-top: 9px }
+  [data-state="live"] .actions button { height: 48px }
 }

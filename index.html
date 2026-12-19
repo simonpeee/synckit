@@ -75,6 +75,12 @@
           <strong id="liveValue" aria-live="polite"></strong>
           <button id="reset">Reset</button>
         </div>
+          <div class="traceKey" aria-hidden="true">
+            <span>Video flash <small>%</small></span>
+            <span>Audio tone <small>dBFS</small></span>
+          </div>
+          <canvas id="signalGraph" role="img" aria-describedby="signals"
+            aria-label="Last four seconds of screen brightness in percent and detected tone level in dBFS. Dots mark the start of each flash and tone."></canvas>
         <p id="signals"></p>
         <p id="liveHint"></p>
       </div>

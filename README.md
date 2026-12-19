@@ -30,6 +30,8 @@ Open the app over HTTPS on your phone and tap **Live** then **Start live**. Allo
 
 The reading uses up to five recent flashes and expires if the signal stops. Tap **Reset** after adjusting the receiver. **Stop live** saves a stable reading in History. **Cancel** discards it. Camera preview and microphone buffering can bias a live reading, so confirm small adjustments with Video.
 
+The live graph shows the last four seconds, with the newest samples on the right. Purple uses the left axis for brightness in the center of the camera frame (0–100%). Teal uses the right axis for the detected tone level (−80 to 0 dBFS, relative to digital full scale). Silence and rejected frequencies appear at the bottom. Dots mark detected onsets. A teal dot to the right of its purple partner means audio arrived late. **Reset** clears both traces.
+
 ### Video
 
 Tap **Start recording** and capture at least three flashes. Stop manually or wait 15 seconds. Keep the page visible during analysis. The frequency selection also applies to **Import video**.

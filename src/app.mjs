@@ -1,5 +1,5 @@
 import { analyze } from './analyze.mjs'
-import { monitor } from './live.mjs'
+import { monitor, signalGraph } from './live.mjs'
 
 const $ = selector => document.querySelector(selector)
 const preview = $('#preview')
@@ -219,9 +219,10 @@ function updateLive(session, { flashes, tones, estimate }) {
 
 function startLive(session) {
   const { audio, stream } = session
-  session.monitor = monitor(preview, audio, stream, frequency.value, reading => updateLive(session, reading))
-  session.monitor.reset()
   state('live')
+  session.monitor = monitor(preview, audio, stream, frequency.value,
+    reading => updateLive(session, reading), signalGraph($('#signalGraph')))
+  session.monitor.reset()
   const interrupted = () => {
     if (current !== session) return
     cancel()

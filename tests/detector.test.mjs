@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { detectTones, measure } from '../src/detector.mjs'
 import { audioStart } from '../src/timing.mjs'
-import { liveReading } from '../src/live.mjs'
+import { liveReading, toneDb } from '../src/live.mjs'
 
 const pulses = [1000, 2500, 4000, 5500, 7000, 8500]
 function video(onsets = pulses) {
@@ -54,6 +54,24 @@ test('live readings start with one pair, update, and expire after signal loss', 
   assert.equal(full.estimate.delayMs, 120)
   assert.equal(liveReading(video(), tones, 12000).estimate, null)
   assert.equal(liveReading(video(), [], 9500).estimate, null)
+})
+
+test('live markers use the actual audio and video onset timestamps', () => {
+  const early = pulses.map(t => t - 85)
+  const reading = liveReading(video(), early, 9000)
+  assert.deepEqual(reading.flashTimes, pulses)
+  assert.deepEqual(reading.toneTimes, early)
+  const cleared = liveReading([], [], 0)
+  assert.deepEqual(cleared.flashTimes, [])
+  assert.deepEqual(cleared.toneTimes, [])
+})
+
+test('the audio axis measures amplitude relative to full scale and floors silence', () => {
+  assert.equal(toneDb(1), 0)
+  assert.equal(toneDb(.1), -20)
+  assert.equal(toneDb(.001), -60)
+  assert.equal(toneDb(0), -80)
+  assert.equal(toneDb(.000001), -80)
 })
 
 test('matches across the loop boundary and handles other flash intervals', () => {
