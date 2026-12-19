@@ -2,7 +2,7 @@
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
   color: #191928;
   background: #f7f7fb;
-  --purple: #6246ed;
+  --purple: #8b43ff;
   --muted: #636476;
   --threshold: #ae5600;
   --border: #e3e3ed;
@@ -39,7 +39,7 @@ button, a {
   transition: background-color .15s, transform .15s;
 }
 button:active, a:active { transform: scale(.98) }
-:focus-visible { outline: 3px solid #896dff; outline-offset: 4px }
+:focus-visible { outline: 3px solid var(--purple); outline-offset: 4px }
 header {
   background: #fff;
   border-bottom: 1px solid var(--border);
@@ -71,7 +71,7 @@ h1 { font-size: clamp(34px, 5vw, 44px); line-height: 1.12; font-weight: 700; let
 .settings { margin-bottom: 14px; gap: 8px }
 .modes { padding: 4px; background: #eaeaf2; border-radius: 14px }
 .modes button { border-radius: 11px; height: 38px; font-size: 15px; width: 106px; color: var(--muted); gap: 7px }
-.modes [aria-pressed="true"] { background: white; box-shadow: 0 1px 4px #1919281a; color: #543bd1 }
+.modes [aria-pressed="true"] { background: white; box-shadow: 0 1px 4px #1919281a; color: var(--purple) }
 .modes svg, .tone svg { width: 19px; height: 19px }
 .tone { position: relative; color: var(--purple); margin-left: auto }
 .tone select {
@@ -97,7 +97,7 @@ h1 { font-size: clamp(34px, 5vw, 44px); line-height: 1.12; font-weight: 700; let
 #livePanel .threshold::before { content: ""; width: 17px; border-top: 2px dashed }
 #tuningCounts { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums }
 #capture, #report {
-  --flash: #6646e9;
+  --flash: var(--purple);
   --sound: #008279;
 }
 #livePanel {
@@ -116,7 +116,7 @@ h1 { font-size: clamp(34px, 5vw, 44px); line-height: 1.12; font-weight: 700; let
 main:has([data-state="live"]) { margin-top: 18px }
 main:has([data-state="live"]) > :is(h1, .intro) { display: none }
 [data-state="live"] .viewer { width: 100%; height: clamp(170px, 29vh, 302px); aspect-ratio: auto }
-#liveValue { font-size: 24px; letter-spacing: -.04em; color: #5038ca }
+#liveValue { font-size: 24px; letter-spacing: -.04em; color: var(--purple) }
 #reset { min-height: 44px; padding: 0 3px; color: var(--purple); font-size: 15px }
 #signals, #liveHint { line-height: 1.45; font-size: 14px }
 #signals { font-variant-numeric: tabular-nums; font-weight: 600; margin: 3px 0 }
@@ -140,7 +140,12 @@ main:has([data-state="live"]) > :is(h1, .intro) { display: none }
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  background: #1d1836 url("../assets/theater.svg") center bottom / auto 108.34% no-repeat;
+  background:
+    radial-gradient(ellipse 85% 95% at top left, var(--purple), transparent),
+    radial-gradient(ellipse 85% 95% at top right, #f02c79, transparent),
+    radial-gradient(ellipse 85% 95% at bottom left, #123da5, transparent),
+    radial-gradient(ellipse 85% 95% at bottom right, #000, transparent),
+    #432373;
   aspect-ratio: 1520/720;
   border-radius: 24px;
   color: white;
@@ -156,7 +161,6 @@ main:has([data-state="live"]) > :is(h1, .intro) { display: none }
 }
 #preview { visibility: hidden; inset: 0 auto auto 0; object-fit: contain }
 #capture:is([data-state="live"],[data-state="recording"]) .viewer { background: #151427 }
-#capture:is([data-state="live"],[data-state="recording"]) #frame { display: none }
 #sampleBox, #selection {
   position: absolute; pointer-events: none; border: 2px solid #fff;
   border-radius: 4px; box-shadow: 0 0 0 1px #27194d99, inset 0 0 0 1px #27194d99;
@@ -172,7 +176,7 @@ main:has([data-state="live"]) > :is(h1, .intro) { display: none }
 #fitPreview { left: var(--inset) }
 #editArea::before, #fitPreview::before { content: ""; position: absolute; inset: -6px 0 }
 #editArea svg, #fitPreview svg { width: 17px; height: 17px }
-#editArea.custom { background: #5134cc }
+#editArea.custom { background: var(--purple) }
 [data-state="waiting"] #editArea { display: none }
 #retryMic, .areaTools button { color: var(--purple); min-height: 44px; font-size: 15px }
 #micDb { font-variant-numeric: tabular-nums }
@@ -184,7 +188,7 @@ main:has([data-state="live"]) > :is(h1, .intro) { display: none }
 }
 #areaImage { display: block; width: auto; max-width: 100%; max-height: 37vh; max-height: 37svh; pointer-events: none }
 #selection {
-  background: #876cff22; box-shadow: 0 0 0 1px #4122ae, 0 0 0 1000px #100b2666, inset 0 0 0 1px #4122ae;
+  background: #8b43ff22; box-shadow: 0 0 0 1px var(--purple), 0 0 0 1000px #100b2666, inset 0 0 0 1px var(--purple);
   cursor: move; pointer-events: auto;
 }
 .areaTools, .dimension { display: flex; align-items: center; justify-content: space-between }
@@ -193,19 +197,6 @@ main:has([data-state="live"]) > :is(h1, .intro) { display: none }
 .dimension output { min-width: 45px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted) }
 #areaDialog .primary { margin-top: 12px }
 #capture:is([data-state="waiting"],[data-state="recording"],[data-state="live"]) #preview { visibility: visible; background: #151427 }
-#frame { position: absolute; inset: 12% 26% 27%; opacity: .91 }
-#frame i {
-  position: absolute;
-  width: 25px;
-  height: 25px;
-  border: solid white;
-  border-width: 2.5px 0 0 2.5px;
-  border-top-left-radius: 7px;
-  filter: drop-shadow(0 1px 4px #20144155);
-}
-#frame i:nth-child(2) { right: 0; transform: rotate(90deg) }
-#frame i:nth-child(3) { right: 0; bottom: 0; transform: rotate(180deg) }
-#frame i:nth-child(4) { left: 0; bottom: 0; transform: rotate(270deg) }
 .status, time {
   position: absolute;
   top: var(--inset);
@@ -253,7 +244,7 @@ time { right: var(--inset); font: 500 14px ui-monospace, "SFMono-Regular", Conso
 #busy { display: grid; align-content: center; justify-items: center; gap: 18px; background: #171432eb }
 .spinner { width: 34px; height: 34px; border-radius: 50%; border: 3px solid #ffffff50; border-top-color: white; animation: spin 1s linear infinite }
 @keyframes spin { to { transform: rotate(1turn) } }
-progress { width: 50%; accent-color: #a492ff; height: 8px }
+progress { width: 50%; accent-color: var(--purple); height: 8px }
 #scan { position: absolute; left: 50%; top: 50%; width: 2px; height: 2px; opacity: .01; pointer-events: none }
 #autoStop {
   display: flex; align-items: center; gap: 4px; margin-top: 14px; padding: 4px;
@@ -278,7 +269,7 @@ progress { width: 50%; accent-color: #a492ff; height: 8px }
 }
 .primary {
   background: var(--purple); color: #fff;
-  box-shadow: 0 4px 9px #5334ec22, inset 0 1px 1px #ffffff33;
+  box-shadow: 0 4px 9px #8b43ff22, inset 0 1px 1px #ffffff33;
 }
 .primary svg { width: 23px; height: 23px }
 .secondary, #reference { background: white; border: 1px solid var(--border); box-shadow: 0 2px 4px #11133305 }
@@ -314,11 +305,11 @@ dialog .close { position: absolute; top: 15px; right: 15px }
 #report { width: min(520px, 100% - 24px); font-variant-numeric: tabular-nums }
 #report-heading { margin-bottom: 4px }
 #reportCount { margin-top: 0; font-size: 14px }
-.stats { display: flex; gap: 4px; margin: 14px 0; border-radius: 14px; background: #f1eeff; padding: 14px 2px }
+.stats { display: flex; gap: 4px; margin: 14px 0; border-radius: 14px; background: #f9f6ff; padding: 14px 2px }
 .stats div { flex: 1; text-align: center }
 .stats dt { color: #59546d; font-size: 13px }
 .stats dd { margin: 5px 0 0; font-size: clamp(13px, 4.2vw, 20px); font-weight: 700 }
-.stats div:first-child, #matchList strong { color: #5038ca }
+.stats div:first-child, #matchList strong { color: var(--purple) }
 #matchList h3 { border-top: 1px solid var(--border); padding: 13px 0; margin: 8px 0 0;
   display: flex; justify-content: space-between; font-size: 15px; gap: 6px; flex-wrap: wrap }
 #matchList canvas { width: 100%; height: 136px; display: block }
@@ -339,7 +330,7 @@ dialog video { width: 100%; aspect-ratio: 16 / 9; background: #111; border-radiu
 .entry span { font-size: 14px; color: var(--muted) }
 .entry strong { font-size: 15px; text-align: right }
 @media (hover: hover) {
-  .primary:hover { background-color: #5136ce }
+  .primary:hover { background-color: color-mix(in srgb, var(--purple) 88%, black) }
   .round:hover, .clip:hover .round, .secondary:hover { background: #eeeaff }
   nav button:hover, .clip:hover .round, .round:hover { color: var(--purple) }
 }
@@ -364,11 +355,9 @@ dialog video { width: 100%; aspect-ratio: 16 / 9; background: #111; border-radiu
   #livePanel { margin-top: 10px; padding: 4px 13px 12px }
   .traceKey { font-size: 13px; padding-top: 11px; margin-top: 1px }
   #signalGraph { height: clamp(130px, 19svh, 175px) }
-  .viewer { --inset: 11px; aspect-ratio: 1.45; border-radius: 20px; background-size: auto 100% }
+  .viewer { --inset: 11px; aspect-ratio: 1.45; border-radius: 20px }
   [data-state="recording"] .meter { left: 12px; transform: none; bottom: var(--inset); max-width: calc(100% - 140px) }
   #editArea, #fitPreview { font-size: 12px; min-height: 32px; padding: 0 10px }
-  #frame { inset: 18.5% 16% 25% }
-  #frame i { width: 19px; height: 19px; border-width: 2px 0 0 2px }
   .status, time { font-size: 12px; height: 25px; padding: 0 10px }
   .status::before { width: 7px; height: 7px }
   .actions { margin-top: 16px; gap: 10px }

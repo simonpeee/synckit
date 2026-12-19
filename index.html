@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f7f7fb">
   <title>SyncKit — A/V sync test</title>
-  <link rel="stylesheet" href="src/style.css?v=0.4">
+  <link rel="stylesheet" href="src/style.css?v=0.9">
   <script type="module" src="src/app.mjs?v=0.4"></script>
 </head>
 <body>
@@ -29,7 +29,7 @@
 
   <header>
     <div class="bar">
-      <div class="brand"><svg><use href="#logo"/></svg><span>SyncKit <small class="version">v0.4</small></span></div>
+      <div class="brand"><svg><use href="#logo"/></svg><span>SyncKit <small class="version">v0.9</small></span></div>
       <nav aria-label="Tools">
         <button data-open="history"><svg><use href="#clock"/></svg>History</button>
         <button data-open="guide"><svg><use href="#help"/></svg>Guide</button>
@@ -66,7 +66,6 @@
       <div class="viewer">
         <video id="preview" playsinline muted autoplay></video>
         <div id="sampleBox" aria-hidden="true"></div>
-        <div id="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
         <div class="status" role="status"><span id="status">Standby</span></div>
         <time id="time">00:00</time>
         <div class="indicators" aria-hidden="true">
