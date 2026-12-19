@@ -1,8 +1,63 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { detectTones, toneMeter } from '../src/detector.mjs'
-import { micLevel, previewLayout, toneDb } from '../src/live.mjs'
+import { micLevel, openCapture, previewLayout, toneDb } from '../src/live.mjs'
 import { fitRegion, defaultRegion, lightSampler } from '../src/analyze.mjs'
+
+test('reopening Live prefers the previous camera and sensor format even for a portrait preview', async () => {
+  const requests = []
+  const devices = {
+    async getUserMedia({ video }) {
+      requests.push(video)
+      return video.deviceId?.exact ?? (requests.length === 1 ? 'main' : 'wide')
+    }
+  }
+  const first = await openCapture(devices, { live: true })
+  const camera = { deviceId: first, width: 720, height: 960, frameRate: 30 }
+  assert.equal(await openCapture(devices, { live: true, camera }), first)
+  assert.deepEqual(requests[1].width, { ideal: 960 })
+  assert.deepEqual(requests[1].height, { ideal: 720 })
+  assert.deepEqual(requests[1].aspectRatio, { ideal: 4 / 3 })
+  assert.deepEqual(requests[1].frameRate, { ideal: 30 })
+  await openCapture(devices, { live: false, camera })
+  assert.equal(requests[2].deviceId, undefined)
+  assert.equal(requests[2].aspectRatio, undefined)
+})
+
+test('an unavailable Live camera falls back to rear capture with the requested audio settings', async () => {
+  const requests = []
+  const devices = {
+    async getUserMedia(request) {
+      requests.push(request)
+      if (request.video.deviceId) throw new DOMException('Camera gone', 'OverconstrainedError')
+      return 'replacement'
+    }
+  }
+  const camera = { deviceId: 'missing', width: 640, height: 480 }
+  assert.equal(await openCapture(devices, { live: true, camera, audio: true }), 'replacement')
+  assert.equal(requests.length, 2)
+  assert.deepEqual(requests[1].video.facingMode, { ideal: 'environment' })
+  assert.deepEqual(requests[1].video.aspectRatio, { ideal: 16 / 9 })
+  assert.equal(requests[1].audio, true)
+})
+
+test('Live never retries camera access after cancellation or a permission denial', async () => {
+  for (const name of ['NotAllowedError', 'NotFoundError']) {
+    const controller = new AbortController()
+    let attempts = 0
+    const devices = {
+      async getUserMedia() {
+        attempts++
+        if (name === 'NotFoundError') controller.abort()
+        throw new DOMException('Camera unavailable', name)
+      }
+    }
+    await assert.rejects(openCapture(devices, {
+      live: true, camera: { deviceId: 'rear' }, signal: controller.signal
+    }), { name })
+    assert.equal(attempts, 1)
+  }
+})
 
 test('live preview fills the available width for portrait input without stretching', () => {
   const layout = previewLayout(720, 1280, 360, 210, defaultRegion, true)

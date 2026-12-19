@@ -1,6 +1,36 @@
 import { lightSampler } from './analyze.mjs'
 import { detectFlashes, matchPulses, toneMeter, toneOnsets } from './detector.mjs'
 
+export async function openCapture(devices, { live, camera, audio, signal }) {
+  const video = {
+    facingMode: { ideal: 'environment' },
+    width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 },
+    ...(live && { aspectRatio: { ideal: 16 / 9 } })
+  }
+  if (live && camera) {
+    const preferred = { ...video }
+    if (camera.deviceId) preferred.deviceId = { exact: camera.deviceId }
+    // A phone may report rotated track dimensions. Request the same sensor
+    // format in landscape coordinates, independent of how the phone is held.
+    if (camera.width && camera.height) {
+      const width = Math.max(camera.width, camera.height)
+      const height = Math.min(camera.width, camera.height)
+      preferred.width = { ideal: width }
+      preferred.height = { ideal: height }
+      preferred.aspectRatio = { ideal: width / height }
+    }
+    if (camera.frameRate) preferred.frameRate = { ideal: camera.frameRate }
+    try {
+      return await devices.getUserMedia({ video: preferred, audio })
+    } catch (error) {
+      // A disconnected camera or a changed device ID can invalidate the selection.
+      if (signal?.aborted || !camera.deviceId ||
+          !['NotFoundError', 'OverconstrainedError'].includes(error.name)) throw error
+    }
+  }
+  return devices.getUserMedia({ video, audio })
+}
+
 // Scale the picture uniformly and keep the flash area in view when cropping.
 // These coordinates affect display only. Detection uses the original frame.
 export function previewLayout(videoWidth, videoHeight, viewWidth, viewHeight, region, fill) {

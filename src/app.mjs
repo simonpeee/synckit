@@ -1,5 +1,5 @@
 import { analyze, defaultRegion, fitRegion } from './analyze.mjs'
-import { LiveSession, monitor, previewLayout, signalGraph } from './live.mjs'
+import { LiveSession, monitor, openCapture, previewLayout, signalGraph } from './live.mjs'
 
 const $ = selector => document.querySelector(selector)
 const preview = $('#preview')
@@ -44,6 +44,7 @@ try {
 } catch { /* Use the center of the frame when storage is unavailable. */ }
 let liveMode = false
 let fillPreview = true
+let liveCamera
 let current
 let history = []
 try {
@@ -181,12 +182,14 @@ function drawRegion(box, area, width, height, left = 0, top = 0) {
 
 function showSampleBox() {
   $('#editArea').classList.toggle('custom', Object.keys(defaultRegion).some(key => region[key] !== defaultRegion[key]))
+  const state = $('#capture').dataset.state
+  if (state !== 'live' && state !== 'recording') return
+  const fill = fillPreview && state === 'live'
+  preview.style.objectFit = fill ? 'cover' : 'contain'
   if (!preview.videoWidth || !preview.videoHeight) return
-  const fill = fillPreview && $('#capture').dataset.state === 'live'
   const { width, height, left, top } = previewLayout(
     preview.videoWidth, preview.videoHeight, preview.clientWidth, preview.clientHeight, region, fill
   )
-  preview.style.objectFit = fill ? 'cover' : 'contain'
   preview.style.objectPosition = left + 'px ' + top + 'px'
   drawRegion($('#sampleBox'), region, width, height, left, top)
 }
@@ -334,6 +337,7 @@ function release(session) {
   session.audio?.close().catch(() => {})
   $('.meter').classList.remove('live')
   preview.srcObject = null
+  preview.style.removeProperty('object-position')
 }
 
 function cancel() {
@@ -387,6 +391,12 @@ function updateLive(session, { flashes, tones, matched, flashTimes, toneTimes, e
 function startLive(session) {
   const { audio, stream } = session
   state('live')
+  // Recheck the crop after the new stream presents its first frame. Some
+  // browsers still expose the previous dimensions when playback starts.
+  preview.requestVideoFrameCallback(() => {
+    if (current === session) showSampleBox()
+  })
+  liveCamera = stream.getVideoTracks()[0].getSettings?.()
   session.monitor = monitor(preview, audio, stream, frequency.value,
     reading => updateLive(session, reading), signalGraph($('#signalGraph')), region, sensitivity, session.detections)
   const interrupted = () => {
@@ -410,12 +420,8 @@ async function record(live = false, previousDetections) {
       session.audio = new AudioContext({ latencyHint: 'interactive' })
       session.audio.resume().catch(() => {})
     }
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: {
-        facingMode: { ideal: 'environment' },
-        width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 },
-        ...(live && { aspectRatio: { ideal: 16 / 9 } })
-      },
+    const stream = await openCapture(navigator.mediaDevices, {
+      live, camera: liveCamera, signal: session.signal,
       audio: previousDetections ? true : { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
     })
     if (session.signal.aborted) return stopStream(stream)

@@ -40,6 +40,8 @@ Open the app over HTTPS on your phone and tap **Live** then **Start live**. Allo
 
 Live requests a 16:9 camera feed. The preview fills the viewfinder, cropping around your flash area if the phone supplies a portrait feed. Tap **Fit frame** to see the entire image or **Fill view** to zoom back in. Switching views leaves the selected measurement area unchanged. Rotate the phone to landscape to see the preview and graph side by side.
 
+**Cancel** releases the camera and microphone. Starting Live again on the same page keeps your Fit or Fill choice and requests the previous camera and frame size. If the camera is unavailable, the browser can select another rear camera.
+
 Flash, tone and match totals accumulate throughout the session until you tap **Reset**. The delay estimate uses up to five recent flashes and expires if the signal stops. Tap **Reset** after adjusting the receiver. **Stop live** saves a stable reading in History. **Cancel** discards it. Camera preview and microphone buffering can bias a live reading, so confirm small adjustments with Video.
 
 The live graph shows the last four seconds, with the newest samples on the right. Purple uses the left axis for brightness in the selected flash area (0–100%). Teal uses the right axis for microphone level (−80 to 0 dBFS, relative to digital full scale). The mic line responds to all sound. The numeric readout holds the highest short-window level for half a second. Dots mark detected flashes and matching tones. A teal dot to the right of its purple partner means audio arrived late. **Reset** clears both traces.
