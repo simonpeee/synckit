@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f7f7fb">
   <title>SyncKit — A/V sync test</title>
-  <link rel="stylesheet" href="src/style.css?v=0.2">
-  <script type="module" src="src/app.mjs?v=0.3"></script>
+  <link rel="stylesheet" href="src/style.css?v=0.4">
+  <script type="module" src="src/app.mjs?v=0.4"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -29,7 +29,7 @@
 
   <header>
     <div class="bar">
-      <div class="brand"><svg><use href="#logo"/></svg><span>SyncKit <small class="version">v0.3</small></span></div>
+      <div class="brand"><svg><use href="#logo"/></svg><span>SyncKit <small class="version">v0.4</small></span></div>
       <nav aria-label="Tools">
         <button data-open="history"><svg><use href="#clock"/></svg>History</button>
         <button data-open="guide"><svg><use href="#help"/></svg>Guide</button>
@@ -111,6 +111,12 @@
           Diagnostics <span id="frameSummary"></span>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
         </button>
+      </div>
+      <div id="autoStop" role="radiogroup" aria-labelledby="stopLabel">
+        <span id="stopLabel">Auto stop</span>
+        <label><input type="radio" name="limit" value="6" aria-label="6 matches">6</label>
+        <label><input type="radio" name="limit" value="10" aria-label="10 matches">10</label>
+        <label><input type="radio" name="limit" value="0" checked>Manual</label>
       </div>
       <div class="actions">
         <button class="primary" id="start" hidden><svg><use href="#record"/></svg>Start recording</button>
@@ -219,6 +225,20 @@
     <p id="summary"></p>
     <div id="entries"></div>
     <button id="clear" class="secondary">Clear history</button>
+  </dialog>
+  <dialog id="report" aria-labelledby="report-heading">
+    <h2 id="report-heading">Live summary</h2>
+    <p id="reportCount"></p>
+    <dl class="stats">
+      <div><dt>Average</dt><dd id="meanDelay"></dd></div>
+      <div><dt>Min</dt><dd id="minDelay"></dd></div>
+      <div><dt>Max</dt><dd id="maxDelay"></dd></div>
+    </dl>
+    <p class="fine">Positive means audio arrived late. Negative means it arrived early.</p>
+    <div class="traceKey"><span>Flash <small>%</small></span><span>Mic <small>dBFS</small></span></div>
+    <p class="fine">Time in ms from the flash. Dots mark each onset.</p>
+    <div id="matchList"></div>
+    <button id="closeReport" class="primary">Done</button>
   </dialog>
   <dialog id="result" aria-labelledby="result-heading">
     <h2 id="result-heading">Test result</h2>

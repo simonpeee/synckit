@@ -49,24 +49,48 @@ export function previewLayout(videoWidth, videoHeight, viewWidth, viewHeight, re
 
 const bufferMs = 9500
 
+export function matchSummary(matches) {
+  const delays = matches.map(match => match.delay)
+  return {
+    average: delays.reduce((sum, ms) => sum + ms, 0) / delays.length,
+    min: Math.min(...delays),
+    max: Math.max(...delays)
+  }
+}
+
+// Keep a short strip of brightness and RMS samples, never the camera or audio data.
+function updateSnapshot(pair, frames, { levels, origin, stepMs }) {
+  const start = pair.flash - 750
+  const end = pair.flash + 750
+  const first = Math.max(0, Math.floor((start - origin) / stepMs))
+  const last = Math.ceil((end - origin) / stepMs) + 1
+  pair.frames = frames.filter(frame => frame.timeMs >= start && frame.timeMs <= end)
+  pair.levels = levels.slice(first, last)
+  pair.origin = origin + first * stepMs
+  pair.stepMs = stepMs
+}
+
 export class LiveSession {
-  constructor() {
+  constructor(target = 0) {
+    this.target = target
     this.reset()
   }
 
   reset() {
     this.totals = { flashes: 0, tones: 0, matched: 0 }
+    this.matches = []
     this.clearWindow()
   }
 
   clearWindow() {
+    this.pendingPlots = []
     this.flashTimes = []
     this.toneTimes = []
     this.lastScan = this.lastFlash = this.lastTone = -Infinity
     this.flashUntil = this.toneUntil = -Infinity
   }
 
-  read(frames, tones, nowMs, flashSensitivity) {
+  read(frames, tones, nowMs, flashSensitivity, samples) {
     // Scans overlap. Allow for the longest pulse and its trailing edge, but
     // ignore old onsets exposed by a changing threshold or a clipped buffer.
     const earliest = this.lastScan - 500
@@ -90,11 +114,23 @@ export class LiveSession {
     this.lastScan = nowMs
 
     const match = matchPulses(this.flashTimes.slice(-5), this.toneTimes)
-    for (const { flash, tone } of match?.pairs ?? []) {
+    for (const pair of match?.pairs ?? []) {
+      if (this.target && this.totals.matched >= this.target) break
+      const { flash, tone } = pair
       if (flash <= this.lastFlash || tone <= this.lastTone) continue
+      if (this.target) {
+        const plot = { ...pair, frequency: samples.frequency, minimumDb: samples.minimumDb }
+        this.matches.push(plot)
+        this.pendingPlots.push(plot)
+      }
       this.totals.matched++
       this.lastFlash = flash
       this.lastTone = tone
+    }
+    // Fill in the decay while capture continues. Never delay the final stop.
+    if (this.pendingPlots.length) {
+      for (const plot of this.pendingPlots) updateSnapshot(plot, frames, samples)
+      this.pendingPlots = this.pendingPlots.filter(plot => nowMs < plot.flash + 750)
     }
     return {
       ...this.totals,
@@ -298,7 +334,9 @@ export function monitor(video, audio, stream, frequency, update, draw, region, s
     if (now - lastUpdate >= 75) {
       lastUpdate = now
       const tones = toneOnsets(levels, meter.stepMs, toneSensitivity).map(ms => ms + origin)
-      reading = session.read(frames, tones, nowMs, sensitivity.flash)
+      reading = session.read(frames, tones, nowMs, sensitivity.flash, {
+        levels: micLevels, origin, stepMs: meter.stepMs, minimumDb, frequency
+      })
       if (peak > 0) lastSignal = now
       if (!triedWorklet && now - lastSignal > 3000) tryWorklet()
       // Hold the displayed peak briefly so a short beep is easy to read.
@@ -306,6 +344,7 @@ export function monitor(video, audio, stream, frequency, update, draw, region, s
       reading.silent = mic.muted || !mic.enabled || now - lastSignal > 4200
       peak = 0
       update(reading)
+      if (stopped) return
     }
     draw(frames, micLevels, origin, meter.stepMs, nowMs, reading)
   }
@@ -349,12 +388,12 @@ export function monitor(video, audio, stream, frequency, update, draw, region, s
 }
 
 // One clock for both traces. The line shows microphone RMS, the dots show tones.
-const windowMs = 4000
 export function toneDb(level) {
   return Math.min(0, 20 * Math.log10(Math.max(.0001, level)))
 }
 
-export function signalGraph(canvas, sensitivity) {
+export function signalGraph(canvas, sensitivity, halfSpanMs = 0) {
+  const windowMs = halfSpanMs ? 2 * halfSpanMs : 4000
   const ctx = canvas.getContext('2d')
   const styles = getComputedStyle(canvas)
   const flash = styles.getPropertyValue('--flash').trim()
@@ -383,7 +422,7 @@ export function signalGraph(canvas, sensitivity) {
     ctx.textBaseline = 'middle'
     ctx.beginPath()
     for (let i = 0; i <= 4; i++) {
-      const row = y(i / 4), col = x(nowMs - i * 1000)
+      const row = y(i / 4), col = x(nowMs - i * windowMs / 4)
       ctx.moveTo(left, row)
       ctx.lineTo(right, row)
       ctx.moveTo(col, top)
@@ -396,7 +435,8 @@ export function signalGraph(canvas, sensitivity) {
       ctx.fillText(i * 20 - 80, right + 6, row)
       ctx.textAlign = 'center'
       ctx.fillStyle = '#636476'
-      ctx.fillText(i === 0 ? 'Now' : '−' + i + 's', col, bottom + 16)
+      const label = halfSpanMs ? (2 - i) * halfSpanMs / 2 : i === 0 ? 'Now' : '−' + i + 's'
+      ctx.fillText(label, col, bottom + 16)
     }
     ctx.strokeStyle = '#e7e7f0'
     ctx.stroke()

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { detectFlashes, detectTones, measure, toneOnsets } from '../src/detector.mjs'
 import { audioStart } from '../src/timing.mjs'
-import { LiveSession, toneDb } from '../src/live.mjs'
+import { LiveSession, matchSummary, toneDb } from '../src/live.mjs'
 
 const pulses = [1000, 2500, 4000, 5500, 7000, 8500]
 function video(onsets = pulses) {
@@ -94,6 +94,32 @@ test('live readings start with one pair, update, and expire after signal loss', 
   assert.equal(full.estimate.delayMs, 120)
   assert.equal(session.read(video(), tones, 12000).estimate, null)
   assert.equal(new LiveSession().read(video(), [], 9500).estimate, null)
+})
+
+test('auto stop retains exactly the requested matches and their graph data across buffer changes', () => {
+  for (const limit of [6, 10]) {
+    const session = new LiveSession(limit)
+    const samples = { levels: new Array(400).fill(.2), origin: 0, stepMs: 5, minimumDb: -40, frequency: '500' }
+    const frames = video().slice(0, 60)
+    for (let i = 0; i <= limit; i++) {
+      session.clearWindow()
+      const tones = [1000 + (i % 2 ? 100 : -50)]
+      session.read(frames, tones, 2000, 50, samples)
+      session.read(frames, tones, 2050, 50, samples)
+    }
+    frames.length = samples.levels.length = 0
+    assert.equal(session.totals.matched, limit)
+    assert.equal(session.matches.length, limit)
+    assert.deepEqual(matchSummary(session.matches), { average: 25, min: -50, max: 100 })
+    for (const match of session.matches) {
+      assert.ok(match.frames.some(frame => frame.timeMs === match.flash))
+      assert.equal(match.levels[(match.tone - match.origin) / match.stepMs], .2)
+      assert.equal(match.minimumDb, -40)
+    }
+    session.reset()
+    assert.equal(session.matches.length, 0)
+    assert.equal(session.target, limit)
+  }
 })
 
 test('preview badges light independently for new confirmations and clear on reset', () => {

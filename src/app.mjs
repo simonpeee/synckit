@@ -1,5 +1,5 @@
 import { analyze, defaultRegion, fitRegion } from './analyze.mjs?v=0.2'
-import { LiveSession, monitor, openCapture, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.2'
+import { LiveSession, matchSummary, monitor, openCapture, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.4'
 
 const $ = selector => document.querySelector(selector)
 const preview = $('#preview')
@@ -68,11 +68,15 @@ function describe(ms) {
   return ms > 0 ? 'Audio is late' : 'Audio is early'
 }
 
-function showResult({ delayMs, count }, live = false) {
-  const tone = frequency.selectedOptions[0].text
+function saveMeasurement(delayMs, tone, live) {
   history.unshift({ delayMs, date: Date.now(), tone, live })
   history.length = Math.min(history.length, 20)
   saveHistory()
+}
+
+function showResult({ delayMs, count }, live = false) {
+  const tone = frequency.selectedOptions[0].text
+  saveMeasurement(delayMs, tone, live)
   $('#value').textContent = Math.abs(delayMs) + ' ms'
   $('#direction').textContent = describe(delayMs)
   $('#matches').textContent = count + ' pairs matched · ' + tone + (live ? ' · Live' : '')
@@ -85,6 +89,48 @@ function showResult({ delayMs, count }, live = false) {
       ? 'Increase audio delay on your receiver or TV by about ' + Math.abs(delayMs) + ' ms.'
       : 'Reduce audio delay by about ' + delayMs + ' ms. If it’s already at zero, try bypassing audio processing or delaying video.'
   $('#result').showModal()
+}
+
+function signedMs(ms) {
+  const rounded = Math.round(ms * 10) / 10
+  return (rounded > 0 ? '+' : '') + rounded + ' ms'
+}
+
+function showReport(matches) {
+  const dialog = $('#report')
+  const list = $('#matchList')
+  const { average, min, max } = matchSummary(matches)
+  const pitch = value => value === 'any' ? 'Any' : value + ' Hz'
+  const tone = matches.every(m => m.frequency === matches[0].frequency) ? pitch(matches[0].frequency) : 'Mixed'
+  saveMeasurement(Math.round(average * 10) / 10, tone, true)
+  $('#reportCount').textContent = matches.length + ' matches · ' + tone + ' · Average saved to History'
+  $('#meanDelay').textContent = signedMs(average)
+  $('#minDelay').textContent = signedMs(min)
+  $('#maxDelay').textContent = signedMs(max)
+  // Give every plot the same time scale, with the flash at zero.
+  const span = Math.ceil((Math.max(Math.abs(min), Math.abs(max)) + 75) / 250) * 250
+  const plots = matches.map((match, i) => {
+    const heading = document.createElement('h3')
+    const delta = document.createElement('strong')
+    delta.textContent = signedMs(match.delay)
+    heading.append('Match ' + (i + 1) + ' · ' + pitch(match.frequency), delta)
+    const canvas = document.createElement('canvas')
+    canvas.setAttribute('role', 'img')
+    canvas.setAttribute('aria-label', 'Flash at 0 ms, tone at ' + delta.textContent)
+    list.append(heading, canvas)
+    const draw = signalGraph(canvas, match, span)
+    return () => draw(match.frames, match.levels, match.origin, match.stepMs, match.flash + span,
+      { flashTimes: [match.flash], toneTimes: [match.tone] })
+  })
+  const observer = new ResizeObserver(() => plots.forEach(draw => draw()))
+  dialog.onclose = () => {
+    observer.disconnect()
+    list.replaceChildren()
+    dialog.onclose = null
+  }
+  dialog.showModal()
+  dialog.scrollTop = 0
+  observer.observe(list)
 }
 
 function renderHistory() {
@@ -128,6 +174,7 @@ for (const button of document.querySelectorAll('[data-open]')) {
 }
 $('#player').onclose = () => player.pause()
 $('#done').onclick = () => $('#result').close()
+$('#closeReport').onclick = () => $('#report').close()
 $('#clear').onclick = () => {
   history = []
   saveHistory()
@@ -142,6 +189,7 @@ function state(name) {
   $('#fitPreview').hidden = !live
   $('#start').hidden = $('#import').hidden = !idle || liveMode
   $('#goLive').hidden = !idle || !liveMode
+  $('#autoStop').hidden = !idle || !liveMode
   $('#livePanel').hidden = $('#stopLive').hidden = !live
   $('#reference').hidden = !idle
   $('#videoMode').disabled = $('#liveMode').disabled = !idle
@@ -390,6 +438,14 @@ function meter(session) {
 
 function updateLive(session, readingData) {
   const { flashes, tones, matched, flashTimes, toneTimes, estimate, micDb = -80, silent } = readingData
+  const { target, matches } = session.detections
+  if (target && matched >= target) {
+    $('#sensitivityDialog').close()
+    areaDialog.close()
+    cancel()
+    showReport(matches)
+    return
+  }
   $('#flashIndicator').classList.toggle('active', readingData.flashActive)
   $('#toneIndicator').classList.toggle('active', readingData.toneActive)
   // A restarted stream can settle on new dimensions after the first frame
@@ -402,8 +458,9 @@ function updateLive(session, readingData) {
   $('#retryMic').hidden = !silent
   if ($('#liveValue').textContent !== reading) $('#liveValue').textContent = reading
   $('#tuningCounts').textContent = $('#signals').textContent = flashes + (flashes === 1 ? ' flash' : ' flashes') + ' · ' +
-    tones + (tones === 1 ? ' tone' : ' tones') + ' · ' + matched + ' matched'
+    tones + (tones === 1 ? ' tone' : ' tones') + ' · ' + matched + (target ? '/' + target : '') + ' matched'
   $('#liveHint').textContent = silent ? 'Check microphone access and disconnect any unused Bluetooth headset.'
+    : target ? 'Auto stop after ' + target + ' matches.'
     : stable ? 'Reset after adjusting, or stop to save.'
     : estimate ? 'Preliminary estimate. Keep going for three matches.'
     : flashTimes.length >= 2 && !toneTimes.length ? 'Check the tone frequency or raise tone sensitivity.'
@@ -454,7 +511,7 @@ function startLive(session) {
 
 async function record(live = false, previousDetections) {
   const session = current = new AbortController()
-  if (live) session.detections = previousDetections ?? new LiveSession()
+  if (live) session.detections = previousDetections ?? new LiveSession(Number($('#autoStop input:checked').value))
   state('waiting')
   try {
     if (live) {

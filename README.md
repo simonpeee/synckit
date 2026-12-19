@@ -46,6 +46,10 @@ Open the app over HTTPS on your phone. **Live** and **Any** frequency are select
 
 You can switch tone frequencies during Live. The graph and delay estimate start fresh for the new frequency. Session counts continue until you tap **Reset**.
 
+Before starting Live, choose **6** or **10** under **Auto stop** to end capture after that many matched pairs. **Manual** is the default. **Reset** starts the count over. **Cancel** discards the run.
+
+At the target, the summary shows the average, minimum and maximum audio delay across the run. Each graph uses the flash as zero. Positive values mean the tone arrived late and negative values mean it arrived early. History saves the average. The individual graphs only remain available until you close the summary.
+
 The preview shows a purple **Flash** or teal **Tone** badge for about half a second after each detection. They appear independently. Use the graph dots to compare onset times, since the badges appear after confirmation.
 
 Live and Video confirm a tone when four of five consecutive 5 ms samples pass the pitch and level checks. The marker uses the first qualifying sample. Brief clicks and loud sounds at other frequencies can move the mic line without generating a marker.
