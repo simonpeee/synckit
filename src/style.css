@@ -54,6 +54,8 @@ header {
 }
 .brand { gap: 10px; font-weight: 730; font-size: 25px; letter-spacing: -1.1px }
 .brand svg { color: var(--purple); width: 35px; height: 35px; stroke-width: 3 }
+.brand span { white-space: nowrap }
+.version { color: var(--muted); font-size: 12px; font-weight: 500; letter-spacing: 0 }
 nav { gap: 30px }
 nav button { color: #444454; font-size: 15px; font-weight: 550; min-height: 44px; gap: 8px }
 main {

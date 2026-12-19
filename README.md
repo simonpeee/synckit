@@ -2,6 +2,10 @@
 
 Measure how early or late a home theater's audio reaches your seat. The app runs entirely in the browser. It keeps up to 20 measurement results in local storage. Video and audio stay on the device.
 
+## Versioning
+
+Update the version beside SyncKit in `index.html` once per requested change. Increment the minor number by one, for example `v0.1` → `v0.2` and `v0.9` → `v0.10`. Only change the major number when explicitly requested.
+
 ## Run locally
 
 Use Python 3.10 or later. No packages or build step are required.
