@@ -1,0 +1,153 @@
+function percentile(values, fraction) {
+  const sorted = [...values].sort((a, b) => a - b)
+  return sorted[Math.floor((sorted.length - 1) * fraction)]
+}
+
+function median(values) {
+  const sorted = [...values].sort((a, b) => a - b)
+  const middle = Math.floor(sorted.length / 2)
+  return (sorted[middle] + sorted[sorted.length - 1 - middle]) / 2
+}
+
+// Use the presentation timestamp of the first bright frame, as shown in the recording.
+export function detectFlashes(frames) {
+  if (frames.length < 10) return []
+  const light = frames.map(frame => frame.light)
+  const dark = percentile(light, 0.25)
+  const range = percentile(light, 0.96) - dark
+  if (range < 12) return []
+  const flashes = []
+  let start = null
+  for (let i = 1; i < frames.length; i++) {
+    const { timeMs, light } = frames[i]
+    const prev = frames[i - 1]
+    if (start === null && light >= dark + range * .5 && prev.light < dark + range * .5) {
+      if (timeMs - prev.timeMs < 95) start = timeMs
+    }
+    if (start !== null && light <= dark + range * .32) {
+      const width = timeMs - start
+      if (width >= 65 && width <= 360) flashes.push(start)
+      start = null
+    }
+  }
+  return flashes
+}
+
+// The live and file paths share 5 ms windows. Goertzel measures the energy at
+// a given pitch. In Any mode scan the audible spectrum at the window's bin spacing.
+export function toneMeter(rate, frequency = 1000) {
+  const size = Math.round(rate * .005)
+  const stepMs = size * 1000 / rate
+  const bins = frequency === 'any'
+    ? Array.from({ length: Math.floor(Math.min(20000, rate / 2 - 1) * size / rate) }, (_, i) => (i + 1) * rate / size)
+    : [Number(frequency)]
+  const coefficients = bins.map(hz => 2 * Math.cos(2 * Math.PI * hz / rate))
+  function level(samples, start) {
+    const end = start + size
+    let energy = 0
+    for (let i = start; i < end; i++) energy += samples[i] ** 2
+    if (energy < size * 1e-7) return 0
+    let peak = 0
+    for (const coefficient of coefficients) {
+      let prev = 0, prev2 = 0
+      for (let i = start; i < end; i++) {
+        const value = samples[i] + coefficient * prev - prev2
+        prev2 = prev
+        prev = value
+      }
+      const power = 2 * (prev ** 2 + prev2 ** 2 - coefficient * prev * prev2) / size
+      peak = Math.max(peak, power)
+      if (peak > energy * .75) break
+    }
+    if (peak <= energy * (frequency === 'any' ? .25 : .15)) return 0
+    // A longer verification window distinguishes nearby pitches such as
+    // 440 Hz and 500 Hz. The short window still locates the leading edge.
+    if (frequency !== 'any' && start >= 3 * size) {
+      const c = coefficients[0]
+      let a = 0, b = 0, total = 0
+      for (let i = start - 3 * size; i < end; i++) {
+        const x = samples[i]
+        total += x * x
+        const next = x + c * a - b
+        b = a
+        a = next
+      }
+      if (2 * (a * a + b * b - c * a * b) / (4 * size) < .15 * total) return 0
+    }
+    return Math.sqrt(peak / size)
+  }
+  return { size, stepMs, level }
+}
+
+export function toneOnsets(levels, stepMs) {
+  if (!levels.length) return []
+  const gate = Math.max(.0004, percentile(levels, .97) * .17, percentile(levels, .5) * 4)
+  const tones = []
+  let start = -1, last = -1, hits = 0
+  for (let i = 0; i < levels.length; i++) {
+    if (levels[i] > gate) {
+      if (start < 0) start = i
+      last = i
+      hits++
+    } else if (start >= 0 && i - last >= 5) {
+      if (hits >= 9 && last - start <= 85) tones.push(start * stepMs)
+      start = -1
+      hits = 0
+    }
+  }
+  return tones
+}
+
+export function detectTones(samples, rate, frequency = 1000) {
+  const meter = toneMeter(rate, frequency)
+  const levels = []
+  for (let start = 0; start + meter.size <= samples.length; start += meter.size) {
+    levels.push(meter.level(samples, start))
+  }
+  return toneOnsets(levels, meter.stepMs)
+}
+
+// Match each pulse at most once. Clustering by offset accommodates other
+// test clips and the longer interval where the supplied clip loops.
+export function matchPulses(flashes, tones) {
+  const pairs = []
+  for (const flash of flashes) {
+    for (const tone of tones) {
+      const delay = tone - flash
+      if (Math.abs(delay) <= 650) pairs.push({ flash, tone, delay })
+    }
+  }
+  let best = []
+  for (const anchor of pairs) {
+    const sequence = []
+    let prevFlash = -Infinity, prevTone = -Infinity
+    for (const pair of pairs) {
+      if (Math.abs(pair.delay - anchor.delay) > 55 || pair.flash <= prevFlash || pair.tone <= prevTone) continue
+      sequence.push(pair)
+      prevFlash = pair.flash
+      prevTone = pair.tone
+    }
+    if (sequence.length > best.length ||
+        (sequence.length === best.length && Math.abs(anchor.delay) < Math.abs(best[0].delay))) best = sequence
+  }
+  if (!best.length) return null
+  const center = median(best.map(pair => pair.delay))
+  const stable = best.filter(pair => Math.abs(pair.delay - center) <= 40)
+  if (!stable.length) return null
+  return {
+    delayMs: Math.round(median(stable.map(pair => pair.delay)) / 5) * 5 || 0,
+    count: stable.length,
+    lastMs: Math.max(stable.at(-1).flash, stable.at(-1).tone)
+  }
+}
+
+export function measure(frames, tones) {
+  const flashes = detectFlashes(frames)
+  if (flashes.length < 3) throw Error('Too few flashes. Center the TV, move closer and record at least three flashes.')
+  if (tones.length < 3) throw Error('Too few tones. Check the selected frequency and volume, then record at least three tones.')
+  const match = matchPulses(flashes, tones)
+  if (!match || match.count < 3 || match.count < Math.min(flashes.length, tones.length) * .6) {
+    throw Error('Timing was inconsistent. Use the supplied test clip and hold the camera steady for the full sequence.')
+  }
+  return { delayMs: match.delayMs, count: match.count }
+}

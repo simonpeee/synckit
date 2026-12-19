@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f7fb">
+  <title>SyncKit — A/V sync test</title>
+  <link rel="stylesheet" href="src/style.css">
+  <script type="module" src="src/app.mjs"></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="logo" viewBox="0 0 36 36">
+      <path d="M3 12V7a4 4 0 0 1 4-4h5m12 0h5a4 4 0 0 1 4 4v5M3 24v5a4 4 0 0 0 4 4h5m12 0h5a4 4 0 0 0 4-4v-5M8 16v4m5-8v12m5-16v20m5-15v10m5-7v4"/>
+    </symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2"/></symbol>
+    <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.4"/><path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12.4 12 14m0 3h.01"/></symbol>
+    <symbol id="record" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="5.7" stroke="none" fill="currentColor"/></symbol>
+    <symbol id="stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></symbol>
+    <symbol id="upload" viewBox="0 0 24 24"><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4M12 15V3m-5 5 5-5 5 5"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3M12 15V3m-5 7 5 5 5-5"/></symbol>
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="M7 4.5v15L20 12z" fill="currentColor"/></symbol>
+    <symbol id="radio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M7.7 7.7a6 6 0 0 0 0 8.6m8.6 0a6 6 0 0 0 0-8.6M5 5a10 10 0 0 0 0 14m14 0a10 10 0 0 0 0-14"/></symbol>
+    <symbol id="video" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4"/></symbol>
+    <symbol id="wave" viewBox="0 0 24 24"><path d="M2 10v4m5-8v12m5-16v20m5-15v10m5-7v4"/></symbol>
+  </svg>
+
+  <header>
+    <div class="bar">
+      <div class="brand"><svg><use href="#logo"/></svg>SyncKit</div>
+      <nav aria-label="Tools">
+        <button data-open="history"><svg><use href="#clock"/></svg>History</button>
+        <button data-open="guide"><svg><use href="#help"/></svg>Guide</button>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <h1>A/V sync test</h1>
+    <p class="intro">Measure the delay between your screen and speakers.</p>
+    <section aria-label="Capture" id="capture" data-state="idle">
+      <div class="settings">
+        <div class="modes" role="group" aria-label="Measurement mode">
+          <button id="videoMode" aria-pressed="true"><svg><use href="#video"/></svg>Video</button>
+          <button id="liveMode" aria-pressed="false"><svg><use href="#radio"/></svg>Live</button>
+        </div>
+        <label class="tone">
+          <svg aria-hidden="true"><use href="#wave"/></svg>
+          <select id="frequency" aria-label="Test tone frequency">
+            <option value="500">500 Hz</option>
+            <option value="1000" selected>1000 Hz</option>
+            <option value="2000">2000 Hz</option>
+            <option value="any">Any</option>
+          </select>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+        </label>
+      </div>
+      <div class="viewer">
+        <video id="preview" playsinline muted autoplay></video>
+        <div id="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div class="status" role="status"><span id="status">Standby</span></div>
+        <time id="time">00:00</time>
+        <div class="meter" aria-hidden="true"></div>
+        <div id="busy" hidden>
+          <span class="spinner"></span>
+          <strong id="activity"></strong>
+          <progress max="1" value="0"></progress>
+        </div>
+        <video id="scan" playsinline muted disablepictureinpicture></video>
+      </div>
+      <div id="livePanel" hidden>
+        <div class="liveTop">
+          <strong id="liveValue" aria-live="polite"></strong>
+          <button id="reset">Reset</button>
+        </div>
+        <p id="signals"></p>
+        <p id="liveHint"></p>
+      </div>
+      <div class="actions">
+        <button class="primary" id="start"><svg><use href="#record"/></svg>Start recording</button>
+        <button class="primary" id="goLive" hidden><svg><use href="#radio"/></svg>Start live</button>
+        <button class="primary" id="stopLive" hidden><svg><use href="#stop"/></svg>Stop live</button>
+        <button class="secondary" id="import"><svg><use href="#upload"/></svg>Import video</button>
+        <button id="finish" class="primary" hidden><svg><use href="#stop"/></svg>Stop &amp; analyze</button>
+        <button id="cancel" class="secondary" hidden>Cancel</button>
+      </div>
+      <input type="file" id="file" accept="video/*" hidden>
+      <input type="file" id="camera" accept="video/*" capture="environment" hidden>
+      <div id="notice" role="alert" hidden>
+        <p></p><button id="native" hidden>Use device camera</button>
+      </div>
+      <p id="hint" hidden>Keep the TV centered for at least three flashes. Recording stops after 15 seconds.</p>
+    </section>
+
+    <section id="reference" aria-label="Test clip">
+      <button class="clip" data-open="player">
+        <span class="tile"><svg viewBox="0 0 48 40"><path d="M4 18v4m5-10v16m5-20v24m5-18v12m5-22v32m5-24v16m5-20v24m5-17v10m5-7v4"/></svg></span>
+        <span><strong id="clipTitle">1000 Hz test clip</strong><small>Play on your TV to measure sync.</small></span>
+        <span class="round"><svg><use href="#play"/></svg></span>
+      </button>
+      <a class="round" href="assets/sync-test.mp4" download="SyncKit-test.mp4" aria-label="Download test clip" title="Download test clip"><svg><use href="#download"/></svg></a>
+    </section>
+    <footer><svg><use href="#lock"/></svg>Recordings stay on this device</footer>
+  </main>
+
+  <dialog id="guide" aria-labelledby="guide-heading">
+    <h2 id="guide-heading">How to test sync</h2>
+    <ol>
+      <li><strong>Choose a tone and play the clip on your TV.</strong>Match the frequency on both devices, or choose Any to listen for other pitches. Loop the clip with sound on. It contains bright flashes and short tones.</li>
+      <li><strong>Measure from your seat.</strong>Center the TV for at least three flashes. Video lets you record or import from Photos. Live updates as you watch. Tap Reset after changing your settings, then Stop live to save a stable result.</li>
+      <li><strong>Adjust and check again.</strong>Follow the suggested change on your receiver or TV, then repeat the test with the same input and sound mode.</li>
+    </ol>
+    <p>Live requires camera and microphone access over HTTPS. Preview latency can affect the estimate. Confirm with Video and keep the expected offset within ±650 ms.</p>
+    <button class="primary" data-open="player">Open test clip</button>
+  </dialog>
+  <dialog id="player" aria-labelledby="player-heading">
+    <h2 id="player-heading">Test clip</h2>
+    <p>Play this looping clip through your home theater. Use a second device to record it.</p>
+    <video src="assets/sync-test.mp4" controls loop playsinline preload="none"></video>
+    <p>10 seconds · 6 bright flashes with matching tones</p>
+    <a class="primary" href="assets/sync-test.mp4" download="SyncKit-test.mp4"><svg><use href="#download"/></svg>Download MP4</a>
+  </dialog>
+  <dialog id="history" aria-labelledby="history-heading">
+    <h2 id="history-heading">History</h2>
+    <p id="summary"></p>
+    <div id="entries"></div>
+    <button id="clear" class="secondary">Clear history</button>
+  </dialog>
+  <dialog id="result" aria-labelledby="result-heading">
+    <h2 id="result-heading">Test result</h2>
+    <div class="reading">
+      <strong id="value"></strong>
+      <b id="direction"></b>
+      <span id="matches"></span>
+    </div>
+    <h3>Suggested adjustment</h3>
+    <p id="advice"></p>
+    <p class="fine">This is an estimate. Camera timing and sound travel can affect the result. Test again after adjusting.</p>
+    <button class="primary" id="done">Done</button>
+  </dialog>
+</body>
+</html>

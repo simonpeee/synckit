@@ -1,0 +1,45 @@
+# SyncKit
+
+Measure how early or late a home theater's audio reaches your seat. The app runs entirely in the browser. It keeps up to 20 measurement results in local storage. Video and audio stay on the device.
+
+## Run locally
+
+Use Python 3.10 or later. No packages or build step are required.
+
+```sh
+python serve.py
+```
+
+Open [the local app](http://127.0.0.1:8000/) on this computer. Use a web server because the app loads JavaScript modules. Stop it with Ctrl+C.
+
+## Use on iPhone
+
+Serve `index.html`, `assets/` and `src/` together on an HTTPS static host, with JavaScript MIME types for `.mjs` and byte range support for MP4. Open the site in Safari. [Direct camera access requires a secure context](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia).
+
+For a local test on trusted Wi-Fi, run `python serve.py --bind 0.0.0.0` and open `http://<computer-LAN-IP>:8000/` on the phone. This exposes the app files on the local network. Over plain HTTP the app uses the device's camera picker or **Import video**. For a live preview, use HTTPS. The server accepts `--cert cert.pem --key key.pem` if you have a certificate for the host trusted by your iPhone.
+
+## Measure sync
+
+1. Select [500 Hz](assets/sync-test-500.mp4), [1000 Hz](assets/sync-test.mp4) or [2000 Hz](assets/sync-test-2000.mp4) to change both the detector and the test clip. Choose **Any** for other pitches or an unknown tone. This setting plays the 1000 Hz clip and listens across frequencies.
+2. Play the clip through your normal TV input and speakers. The player loops six bright flashes with matching short tones over ten seconds. From your seat, center the TV and choose **Video** or **Live**.
+3. If audio is early, increase audio delay. If it is late, reduce audio delay, bypass sound processing or increase video delay. Measure again to confirm.
+
+### Live
+
+Open the app over HTTPS on your phone and tap **Live** then **Start live**. Allow the microphone and camera. Keep the page visible. The app compares screen brightness and microphone levels continuously without saving a video. A preliminary estimate appears after one pair. Three consistent pairs are needed to save a measurement.
+
+The reading uses up to five recent flashes and expires if the signal stops. Tap **Reset** after adjusting the receiver. **Stop live** saves a stable reading in History. **Cancel** discards it. Camera preview and microphone buffering can bias a live reading, so confirm small adjustments with Video.
+
+### Video
+
+Tap **Start recording** and capture at least three flashes. Stop manually or wait 15 seconds. Keep the page visible during analysis. The frequency selection also applies to **Import video**.
+
+Import the original MP4 directly for a quick zero-offset check. For home theater measurements, use a recording of the actual screen and speakers. Imports are limited to 30 seconds and 120 MB.
+
+If the browser rejects the video during audio decoding, SyncKit automatically extracts the AAC track from supported MOV and MP4 files and retries as M4A. On browsers with WebCodecs, it can also decode AAC packets directly. Both retries run on the device. A missing audio track requires a new recording with microphone access or the original file with sound.
+
+## Measurement and testing
+
+The analyzer compares timestamps of bright frames with tone onsets and reports the median of consistent pairs, rounded to 5 ms. This is display resolution. Actual accuracy depends on frame rate, camera and microphone synchronization, browser decoding, room acoustics and distance. The analyzer looks for delays within ±650 ms. For other repeating clips, keep delays below half the pulse interval to avoid matching the wrong flash.
+
+Run `node --test` with Node.js 22 or later. Tests cover positive and negative offsets, noise, missing pulses, inconsistent readings and track start times. To check a physical phone, repeat the measurement with a known receiver delay change and verify that the reading moves by approximately the same amount.

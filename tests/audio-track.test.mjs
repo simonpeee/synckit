@@ -1,0 +1,72 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { extractAudio } from '../src/audio-track.mjs'
+import { audioStart } from '../src/timing.mjs'
+import { decodeTones } from '../src/analyze.mjs'
+
+const reference = readFileSync(new URL('../assets/sync-test.mp4', import.meta.url))
+
+test('repackages all AAC samples as one audio-only track without re-encoding', () => {
+  const track = extractAudio(Uint8Array.from(reference).buffer)
+  assert.equal(track.sampleRate, 48000)
+  assert.equal(track.samples.length, reference.readUInt32BE(reference.lastIndexOf('stsz') + 12))
+  assert.equal(track.trimMs, 0)
+  const m4a = Buffer.from(track.bytes)
+  assert.equal(m4a.toString('ascii', 8, 12), 'M4A ')
+  assert.equal(m4a.includes('vide'), false)
+  assert.ok(m4a.includes('soun'))
+  const recovered = extractAudio(track.bytes)
+  assert.deepEqual(Buffer.concat(recovered.samples), Buffer.concat(track.samples))
+})
+
+test('retries with M4A even if a failed decode detached the video buffer', async t => {
+  let calls = 0
+  globalThis.OfflineAudioContext = class {
+    async decodeAudioData(bytes) {
+      calls++
+      if (calls === 1) {
+        structuredClone(bytes, { transfer: [bytes] })
+        throw new DOMException('Unsupported video', 'EncodingError')
+      }
+      assert.equal(Buffer.from(bytes).toString('ascii', 8, 12), 'M4A ')
+      const samples = new Float32Array(48000)
+      for (let i = 4800; i < 12000; i++) samples[i] = Math.sin(i * Math.PI / 24)
+      return { sampleRate: 48000, getChannelData: () => samples }
+    }
+  }
+  t.after(() => { delete globalThis.OfflineAudioContext })
+  assert.deepEqual(await decodeTones(new Blob([reference])), [100])
+  assert.equal(calls, 2)
+})
+
+test('reports a missing sound track separately from a decoding failure', async () => {
+  const silent = Uint8Array.from(reference)
+  silent.set(Buffer.from('vide'), reference.indexOf('soun'))
+  assert.equal(audioStart(silent.buffer).missing, true)
+  await assert.rejects(decodeTones(new Blob([silent])), /no audio track/)
+})
+
+test('reads recorder fragments with explicit sample sizes and a delayed first packet', () => {
+  const original = Uint8Array.from(reference)
+  const [first, second] = extractAudio(original.buffer).samples
+  const uint = value => Buffer.from([value >>> 24, value >>> 16, value >>> 8, value])
+  function box(name, ...parts) {
+    const data = Buffer.concat(parts)
+    return Buffer.concat([uint(8 + data.length), Buffer.from(name), data])
+  }
+  // Retain the reference metadata, replacing the interleaved data with one fragment.
+  const start = reference.indexOf('moov') - 4
+  const movie = Buffer.from(reference.subarray(start, start + reference.readUInt32BE(start)))
+  movie.writeUInt32BE(0, movie.lastIndexOf('stsz') + 12)
+  const header = box('tfhd', uint(0x20000), uint(2))
+  const time = box('tfdt', uint(0), uint(5760))
+  const fragment = offset => box('moof', box('traf', header, time,
+    box('trun', uint(0x201), uint(2), uint(offset), uint(first.length), uint(second.length))))
+  const data = Buffer.concat([movie, fragment(fragment(0).length + 8), box('mdat', first, second)])
+  const file = Uint8Array.from(data).buffer
+  assert.equal(audioStart(file).offsetMs, 120)
+  const track = extractAudio(file)
+  assert.deepEqual(track.samples, [first, second])
+  assert.throws(() => extractAudio(file.slice(0, -1)), /Invalid AAC sample/)
+})
