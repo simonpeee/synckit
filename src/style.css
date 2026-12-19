@@ -143,7 +143,8 @@ main:has([data-state="live"]) > :is(h1, .intro) { display: none }
   height: 100%;
   object-fit: cover;
 }
-#preview { visibility: hidden; object-fit: contain }
+#preview { visibility: hidden; inset: 0 auto auto 0; object-fit: contain }
+#capture:is([data-state="live"],[data-state="recording"]) .viewer { background: #151427 }
 #capture:is([data-state="live"],[data-state="recording"]) #frame { display: none }
 #sampleBox, #selection {
   position: absolute; pointer-events: none; border: 2px solid #fff;

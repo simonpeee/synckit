@@ -24,9 +24,9 @@ For a local test on trusted Wi-Fi, run `python serve.py --bind 0.0.0.0` and open
 2. Play the clip through your normal TV input and speakers. The player loops six bright flashes with matching short tones over ten seconds. From your seat, aim at the TV and choose **Video** or **Live**.
 3. If audio is early, increase audio delay. If it is late, reduce audio delay, bypass sound processing or increase video delay. Measure again to confirm.
 
-### Flash area
+### Detection Area
 
-Tap **Flash area** on the preview. Tap the flashing part of the image or drag the box over it, adjust width and height, then tap **Apply flash area**. Choose **Default** for the central 40% by 30%, or **Full frame** to sample the whole picture.
+Tap **Detection Area** on the preview. Tap the flashing part of the image or drag the box over it, adjust width and height, then tap **Apply Detection Area**. Choose **Default** for the central 40% by 30%, or **Full frame** to sample the whole picture.
 
 The selection is saved as a fraction of the full video frame on this device. Before capture, a grid represents the frame. During Live, recording or import analysis, the editor shows a snapshot. Applying an area in Live restarts the delay estimate and keeps the session totals. Recording continues while editing. Opening the editor during file analysis restarts analysis from the beginning on close.
 
@@ -38,13 +38,15 @@ Tap **Sensitivity** during Live or the sliders icon next to the frequency before
 
 Open the app over HTTPS on your phone and tap **Live** then **Start live**. Allow the microphone and camera. Keep the page visible. The app compares screen brightness and microphone levels continuously without saving a video. A preliminary estimate appears after one pair. Three consistent pairs are needed to save a measurement.
 
-Live requests a 16:9 camera feed. The preview fills the viewfinder, cropping around your flash area if the phone supplies a portrait feed. Tap **Fit frame** to see the entire image or **Fill view** to zoom back in. Switching views leaves the selected measurement area unchanged. Rotate the phone to landscape to see the preview and graph side by side.
+You can switch tone frequencies during Live. The graph and delay estimate start fresh for the new frequency. Session counts continue until you tap **Reset**.
+
+Live requests a 16:9 camera feed. The preview fills the viewfinder, cropping around your detection area if the phone supplies a portrait feed. Tap **Fit frame** to see the entire image or **Fill view** to zoom back in. Switching views leaves the selected measurement area unchanged. Rotate the phone to landscape to see the preview and graph side by side.
 
 **Cancel** releases the camera and microphone. Starting Live again on the same page keeps your Fit or Fill choice and requests the previous camera and frame size. If the camera is unavailable, the browser can select another rear camera.
 
 Flash, tone and match totals accumulate throughout the session until you tap **Reset**. The delay estimate uses up to five recent flashes and expires if the signal stops. Tap **Reset** after adjusting the receiver. **Stop live** saves a stable reading in History. **Cancel** discards it. Camera preview and microphone buffering can bias a live reading, so confirm small adjustments with Video.
 
-The live graph shows the last four seconds, with the newest samples on the right. Purple uses the left axis for brightness in the selected flash area (0–100%). Teal uses the right axis for microphone level (−80 to 0 dBFS, relative to digital full scale). The mic line responds to all sound. The numeric readout holds the highest short-window level for half a second. Dots mark detected flashes and matching tones. A teal dot to the right of its purple partner means audio arrived late. **Reset** clears both traces.
+The live graph shows the last four seconds, with the newest samples on the right. Purple uses the left axis for brightness in the selected detection area (0–100%). Teal uses the right axis for microphone level (−80 to 0 dBFS, relative to digital full scale). The mic line responds to all sound. The numeric readout holds the highest short-window level for half a second. Dots mark detected flashes and matching tones. A teal dot to the right of its purple partner means audio arrived late. **Reset** clears both traces.
 
 #### Live diagnostics
 

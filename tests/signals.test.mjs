@@ -1,8 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { detectTones, toneMeter } from '../src/detector.mjs'
-import { FrameTiming, micLevel, openCapture, previewLayout, toneDb } from '../src/live.mjs'
+import { FrameTiming, LiveSession, micLevel, monitor, openCapture, playbackCounts, previewLayout, toneDb, trackSettings } from '../src/live.mjs'
 import { fitRegion, defaultRegion, lightSampler } from '../src/analyze.mjs'
+
+test('unavailable track and playback metadata do not interrupt Live diagnostics', () => {
+  for (const read of [undefined, () => null, () => { throw new DOMException('Unsupported', 'NotSupportedError') }]) {
+    assert.deepEqual(trackSettings({ getSettings: read }), {})
+    assert.equal(playbackCounts({ getVideoPlaybackQuality: read }), null)
+  }
+  assert.equal(playbackCounts({ getVideoPlaybackQuality: () => ({ totalVideoFrames: 5 }) }), null)
+  assert.equal(trackSettings({ getSettings: () => ({ latency: 0 }) }).latency, 0)
+  assert.deepEqual(playbackCounts({
+    getVideoPlaybackQuality: () => ({ totalVideoFrames: 5, droppedVideoFrames: 0 })
+  }), { total: 5, dropped: 0 })
+})
 
 test('Live diagnostics use capture timestamps for cadence and measure preview delay separately', () => {
   const timing = new FrameTiming()
@@ -119,6 +131,34 @@ test('quiet 1 kHz pulses at around -74 dBFS still register', () => {
   const samples = new Float32Array(48000)
   for (let i = 4800; i < 12000; i++) samples[i] = .00028 * Math.sin(i * Math.PI / 24)
   assert.deepEqual(detectTones(samples, 48000), [100])
+})
+
+test('changing Live frequency clears prior matches from the estimate and preserves the totals', t => {
+  globalThis.document = { createElement: () => ({ getContext: () => ({}) }) }
+  globalThis.MediaStream = class {}
+  t.after(() => {
+    delete globalThis.document
+    delete globalThis.MediaStream
+  })
+  const node = () => ({ connect: target => target, disconnect() {}, gain: {} })
+  const audio = {
+    currentTime: 0, sampleRate: 48000,
+    createMediaStreamSource: node, createAnalyser: node, createGain: node
+  }
+  const video = { requestVideoFrameCallback() {}, cancelVideoFrameCallback() {} }
+  const stream = { getAudioTracks: () => [{ readyState: 'live' }] }
+  const session = new LiveSession()
+  let reading
+  const live = monitor(video, audio, stream, '500', value => { reading = value }, () => {}, defaultRegion, {}, session)
+  t.after(() => live.stop())
+  const frames = Array.from({ length: 30 }, (_, i) => ({
+    timeMs: i * 30, light: i >= 10 && i < 15 ? 220 : 10
+  }))
+  assert.equal(session.read(frames, [350], 900).estimate.delayMs, 50)
+  live.setFrequency('2000')
+  assert.equal(reading.estimate, null)
+  assert.deepEqual(reading.toneTimes, [])
+  assert.deepEqual(session.totals, { flashes: 1, tones: 1, matched: 1 })
 })
 
 test('keeps the flash area within the video and handles invalid saved settings', () => {

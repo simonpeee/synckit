@@ -1,8 +1,10 @@
 import { analyze, defaultRegion, fitRegion } from './analyze.mjs'
-import { LiveSession, monitor, openCapture, previewLayout, signalGraph, trackSettings } from './live.mjs?v=2'
+import { LiveSession, monitor, openCapture, previewLayout, signalGraph, trackSettings } from './live.mjs?v=3'
 
 const $ = selector => document.querySelector(selector)
 const preview = $('#preview')
+const viewer = preview.parentElement
+let previewWidth = 0, previewHeight = 0
 const player = $('#player video')
 const frequency = $('#frequency')
 const sensitivity = { flash: 50, tone: 50 }
@@ -133,13 +135,12 @@ function state(name) {
   const live = name === 'live'
   $('#capture').dataset.state = name
   $('#fitPreview').hidden = !live
-  if (live || recording) showSampleBox()
   $('#start').hidden = $('#import').hidden = !idle || liveMode
   $('#goLive').hidden = !idle || !liveMode
   $('#livePanel').hidden = $('#stopLive').hidden = !live
   $('#reference').hidden = !idle
-  frequency.disabled = $('#videoMode').disabled = $('#liveMode').disabled = !idle
-  $('#sensitivityButton').disabled = !idle && !live
+  $('#videoMode').disabled = $('#liveMode').disabled = !idle
+  frequency.disabled = $('#sensitivityButton').disabled = !idle && !live
   $('#tuningCounts').hidden = !live
   $('#finish').hidden = $('#hint').hidden = !recording
   $('#cancel').hidden = idle
@@ -151,6 +152,7 @@ function state(name) {
   $('progress').value = 0
   $('#status').textContent = live ? 'Live' : recording ? 'Recording' : 'Standby'
   $('#time').textContent = '00:00'
+  if (live || recording) showSampleBox()
 }
 
 function setMode(live) {
@@ -161,6 +163,7 @@ function setMode(live) {
 }
 
 function selectTone() {
+  current?.monitor?.setFrequency(frequency.value)
   const hz = frequency.value === 'any' ? '1000' : frequency.value
   const url = 'assets/sync-test' + (hz === '1000' ? '' : '-' + hz) + '.mp4'
   $('#clipTitle').textContent = $('#player-heading').textContent = hz + ' Hz test clip'
@@ -186,12 +189,17 @@ function showSampleBox() {
   const state = $('#capture').dataset.state
   if (state !== 'live' && state !== 'recording') return
   const fill = fillPreview && state === 'live'
-  preview.style.objectFit = fill ? 'cover' : 'contain'
-  if (!preview.videoWidth || !preview.videoHeight) return
+  previewWidth = preview.videoWidth
+  previewHeight = preview.videoHeight
+  if (!previewWidth || !previewHeight || !viewer.clientWidth || !viewer.clientHeight) return
+  // Size the actual video layer to the source aspect. The viewer clips the
+  // excess in Fill mode, and the detection box uses the very same rectangle.
   const { width, height, left, top } = previewLayout(
-    preview.videoWidth, preview.videoHeight, preview.clientWidth, preview.clientHeight, region, fill
+    previewWidth, previewHeight, viewer.clientWidth, viewer.clientHeight, region, fill
   )
-  preview.style.objectPosition = left + 'px ' + top + 'px'
+  Object.assign(preview.style, {
+    width: width + 'px', height: height + 'px', left: left + 'px', top: top + 'px'
+  })
   drawRegion($('#sampleBox'), region, width, height, left, top)
 }
 $('#fitPreview').onclick = () => {
@@ -200,7 +208,7 @@ $('#fitPreview').onclick = () => {
   showSampleBox()
 }
 preview.addEventListener('resize', showSampleBox)
-new ResizeObserver(showSampleBox).observe(preview)
+new ResizeObserver(showSampleBox).observe(viewer)
 showSampleBox()
 
 function setupAreaEditor() {
@@ -339,7 +347,9 @@ function release(session) {
   session.audio?.close().catch(() => {})
   $('.meter').classList.remove('live')
   preview.srcObject = null
-  preview.style.removeProperty('object-position')
+  preview.removeAttribute('style')
+  $('#sampleBox').removeAttribute('style')
+  previewWidth = previewHeight = 0
 }
 
 function cancel() {
@@ -374,6 +384,9 @@ function meter(session) {
 }
 
 function updateLive(session, { flashes, tones, matched, flashTimes, toneTimes, estimate, micDb = -80, silent }) {
+  // A restarted stream can settle on new dimensions after the first frame
+  // without firing a video resize event.
+  if (preview.videoWidth !== previewWidth || preview.videoHeight !== previewHeight) showSampleBox()
   const stable = !silent && estimate && estimate.count >= 3
   session.result = stable ? { delayMs: estimate.delayMs, count: matched } : null
   const reading = silent ? 'No mic signal' : estimate ? Math.abs(estimate.delayMs) + ' ms · ' + describe(estimate.delayMs) : 'Listening…'
@@ -386,7 +399,7 @@ function updateLive(session, { flashes, tones, matched, flashTimes, toneTimes, e
     : stable ? 'Reset after adjusting, or stop to save.'
     : estimate ? 'Preliminary estimate. Keep going for three matches.'
     : flashTimes.length >= 2 && !toneTimes.length ? 'Check the tone frequency or raise tone sensitivity.'
-    : toneTimes.length >= 2 && !flashTimes.length ? 'Check the flash area or raise flash sensitivity.'
+    : toneTimes.length >= 2 && !flashTimes.length ? 'Check the detection area or raise flash sensitivity.'
     : 'Play the clip and keep the TV centered for three flashes.'
 }
 
@@ -417,11 +430,6 @@ function updateDiagnostics(session, opening = false) {
 function startLive(session) {
   const { audio, stream } = session
   state('live')
-  // Recheck the crop after the new stream presents its first frame. Some
-  // browsers still expose the previous dimensions when playback starts.
-  preview.requestVideoFrameCallback(() => {
-    if (current === session) showSampleBox()
-  })
   liveCamera = trackSettings(stream.getVideoTracks()[0])
   session.monitor = monitor(preview, audio, stream, frequency.value,
     reading => updateLive(session, reading), signalGraph($('#signalGraph')), region, sensitivity, session.detections)

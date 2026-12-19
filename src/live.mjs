@@ -304,6 +304,13 @@ export function monitor(video, audio, stream, frequency, update, draw, region, s
   return {
     clearWindow,
     reset: () => clearWindow(true),
+    setFrequency(next) {
+      if (next === frequency) return
+      frequency = next
+      meter = toneMeter(rate, frequency, toneSensitivity)
+      // Levels from the previous pitch cannot be used to match this one.
+      clearWindow()
+    },
     diagnostics() {
       const now = performance.now()
       const quality = playbackCounts(video)
