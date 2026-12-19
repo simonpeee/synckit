@@ -1,8 +1,31 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { detectTones, toneMeter } from '../src/detector.mjs'
-import { micLevel, toneDb } from '../src/live.mjs'
+import { micLevel, previewLayout, toneDb } from '../src/live.mjs'
 import { fitRegion, defaultRegion, lightSampler } from '../src/analyze.mjs'
+
+test('live preview fills the available width for portrait input without stretching', () => {
+  const layout = previewLayout(720, 1280, 360, 210, defaultRegion, true)
+  assert.deepEqual(layout, { width: 360, height: 640, left: 0, top: -215 })
+  assert.equal(layout.top + defaultRegion.y * layout.height, 9)
+})
+
+test('fit frame shows the full image and keeps the flash overlay centered', () => {
+  const layout = previewLayout(720, 1280, 360, 224, defaultRegion, false)
+  assert.ok(Math.abs(layout.width - 126) < 1e-6)
+  assert.equal(layout.height, 224)
+  assert.equal(layout.left + layout.width / 2, 180)
+  assert.equal(layout.top, 0)
+})
+
+test('fill follows an off-center area without panning past the camera edges', () => {
+  const bottom = { x: .3, y: .8, width: .4, height: .2 }
+  assert.equal(previewLayout(720, 1280, 360, 210, bottom, true).top, -430)
+  const left = { x: 0, y: .25, width: .2, height: .5 }
+  assert.equal(previewLayout(1920, 1080, 320, 270, left, true).left, 0)
+  assert.deepEqual(previewLayout(1920, 1080, 480, 270, left, true),
+    { width: 480, height: 270, left: 0, top: 0 })
+})
 
 test('the microphone meter responds even when the selected pitch is absent', () => {
   const samples = Float32Array.from({ length: 960 }, (_, i) => .1 * Math.sin(2 * Math.PI * 2000 * i / 48000))

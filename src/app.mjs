@@ -1,5 +1,5 @@
 import { analyze, defaultRegion, fitRegion } from './analyze.mjs'
-import { monitor, signalGraph } from './live.mjs'
+import { monitor, previewLayout, signalGraph } from './live.mjs'
 
 const $ = selector => document.querySelector(selector)
 const preview = $('#preview')
@@ -12,6 +12,7 @@ try {
   if (saved) Object.assign(region, fitRegion(saved))
 } catch { /* Use the center of the frame when storage is unavailable. */ }
 let liveMode = false
+let fillPreview = true
 let current
 let history = []
 try {
@@ -98,6 +99,8 @@ function state(name) {
   const recording = name === 'recording'
   const live = name === 'live'
   $('#capture').dataset.state = name
+  $('#fitPreview').hidden = !live
+  if (live || recording) showSampleBox()
   $('#start').hidden = $('#import').hidden = !idle || liveMode
   $('#goLive').hidden = !idle || !liveMode
   $('#livePanel').hidden = $('#stopLive').hidden = !live
@@ -146,10 +149,18 @@ function drawRegion(box, area, width, height, left = 0, top = 0) {
 function showSampleBox() {
   $('#editArea').classList.toggle('custom', Object.keys(defaultRegion).some(key => region[key] !== defaultRegion[key]))
   if (!preview.videoWidth || !preview.videoHeight) return
-  const w = preview.clientWidth, h = preview.clientHeight
-  const scale = Math.min(w / preview.videoWidth, h / preview.videoHeight)
-  const width = preview.videoWidth * scale, height = preview.videoHeight * scale
-  drawRegion($('#sampleBox'), region, width, height, (w - width) / 2, (h - height) / 2)
+  const fill = fillPreview && $('#capture').dataset.state === 'live'
+  const { width, height, left, top } = previewLayout(
+    preview.videoWidth, preview.videoHeight, preview.clientWidth, preview.clientHeight, region, fill
+  )
+  preview.style.objectFit = fill ? 'cover' : 'contain'
+  preview.style.objectPosition = left + 'px ' + top + 'px'
+  drawRegion($('#sampleBox'), region, width, height, left, top)
+}
+$('#fitPreview').onclick = () => {
+  fillPreview = !fillPreview
+  $('#fitPreview span').textContent = fillPreview ? 'Fit frame' : 'Fill view'
+  showSampleBox()
 }
 preview.addEventListener('resize', showSampleBox)
 new ResizeObserver(showSampleBox).observe(preview)
@@ -367,7 +378,11 @@ async function record(live = false, retryMic = false) {
       session.audio.resume().catch(() => {})
     }
     const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } },
+      video: {
+        facingMode: { ideal: 'environment' },
+        width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 },
+        ...(live && { aspectRatio: { ideal: 16 / 9 } })
+      },
       audio: retryMic ? true : { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
     })
     if (session.signal.aborted) return stopStream(stream)

@@ -1,6 +1,22 @@
 import { lightSampler } from './analyze.mjs'
 import { detectFlashes, matchPulses, toneMeter, toneOnsets } from './detector.mjs'
 
+// Scale the picture uniformly and keep the flash area in view when cropping.
+// These coordinates affect display only. Detection uses the original frame.
+export function previewLayout(videoWidth, videoHeight, viewWidth, viewHeight, region, fill) {
+  const scale = (fill ? Math.max : Math.min)(viewWidth / videoWidth, viewHeight / videoHeight)
+  const width = videoWidth * scale, height = videoHeight * scale
+  function offset(view, image, center) {
+    if (image <= view) return (view - image) / 2
+    return Math.max(view - image, Math.min(0, view / 2 - image * center))
+  }
+  return {
+    width, height,
+    left: offset(viewWidth, width, region.x + region.width / 2),
+    top: offset(viewHeight, height, region.y + region.height / 2)
+  }
+}
+
 // Keep recent signal levels only. Live analysis never builds or decodes a video.
 export function liveReading(frames, tones, nowMs) {
   const flashes = detectFlashes(frames)

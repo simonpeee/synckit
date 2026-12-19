@@ -130,13 +130,15 @@ main:has([data-state="live"]) > :is(h1, .intro) { display: none }
 }
 #sampleBox { display: none }
 #capture:is([data-state="live"],[data-state="recording"]) #sampleBox { display: block }
-#editArea {
-  position: absolute; bottom: var(--inset); right: var(--inset); gap: 6px;
+#editArea, #fitPreview {
+  position: absolute; bottom: var(--inset); gap: 6px;
   padding: 0 12px; min-height: 36px; border-radius: 20px; font-size: 13px;
   background: #100e24ce; color: white; border: 1px solid #ffffff40;
 }
-#editArea::before { content: ""; position: absolute; inset: -5px 0 }
-#editArea svg { width: 17px; height: 17px }
+#editArea { right: var(--inset) }
+#fitPreview { left: var(--inset) }
+#editArea::before, #fitPreview::before { content: ""; position: absolute; inset: -6px 0 }
+#editArea svg, #fitPreview svg { width: 17px; height: 17px }
 #editArea.custom { background: #5134cc }
 [data-state="waiting"] #editArea { display: none }
 #retryMic, .areaTools button { color: var(--purple); min-height: 44px; font-size: 15px }
@@ -283,14 +285,14 @@ dialog video { width: 100%; aspect-ratio: 16 / 9; background: #111; border-radiu
   #liveValue { font-size: 21px }
   main:has([data-state="live"]) { margin-top: 12px }
   [data-state="live"] .settings { margin-bottom: 10px }
-  [data-state="live"] .viewer { height: clamp(140px, 25svh, 250px) }
+  [data-state="live"] .viewer { height: auto; aspect-ratio: 16 / 9; min-height: min(25svh, 250px) }
   [data-state="live"] .actions { margin-top: 12px }
   #livePanel { margin-top: 10px; padding: 4px 13px 12px }
   .traceKey { font-size: 13px; padding-top: 11px; margin-top: 1px }
   #signalGraph { height: clamp(130px, 19svh, 175px) }
   .viewer { --inset: 11px; aspect-ratio: 1.45; border-radius: 20px; background-size: auto 100% }
   [data-state="recording"] .meter { left: 12px; transform: none; bottom: var(--inset); max-width: calc(100% - 140px) }
-  #editArea { font-size: 12px; min-height: 32px; padding: 0 10px }
+  #editArea, #fitPreview { font-size: 12px; min-height: 32px; padding: 0 10px }
   #frame { inset: 18.5% 16% 25% }
   #frame i { width: 19px; height: 19px; border-width: 2px 0 0 2px }
   .status, time { font-size: 12px; height: 25px; padding: 0 10px }
@@ -320,8 +322,43 @@ dialog video { width: 100%; aspect-ratio: 16 / 9; background: #111; border-radiu
   .tone svg:first-child { display: none }
 }
 @media (max-width: 650px) and (max-height: 740px) {
-  [data-state="live"] #frame { top: 42px }
-  [data-state="live"] .viewer { height: 140px }
+  body:has([data-state="live"]) header { display: none }
   [data-state="live"] .actions { margin-top: 9px }
   [data-state="live"] .actions button { height: 48px }
+}
+/* Keep the TV and the graph visible together when the phone is turned sideways. */
+@media (orientation: landscape) and (min-width: 640px) and (max-height: 520px) {
+  body:has([data-state="live"]) :is(header, footer) { display: none }
+  main:has([data-state="live"]) {
+    margin: 10px auto 0;
+    width: min(960px, 100% - 24px - 2 * max(env(safe-area-inset-left), env(safe-area-inset-right)));
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  [data-state="live"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 10px 14px;
+    align-items: center;
+  }
+  [data-state="live"] .settings, [data-state="live"] .actions { margin: 0 }
+  [data-state="live"] .settings { grid-area: 1 / 1 }
+  [data-state="live"] .modes button { width: 75px; font-size: 14px }
+  [data-state="live"] .tone select { padding-left: 12px }
+  [data-state="live"] .tone svg:first-child { display: none }
+  [data-state="live"] .viewer {
+    grid-area: 2 / 1;
+    aspect-ratio: 16 / 9;
+    height: auto;
+    min-height: 0;
+    max-height: calc(100svh - 134px - env(safe-area-inset-bottom));
+    --inset: 10px;
+    border-radius: 17px;
+  }
+  [data-state="live"] .actions { grid-area: 3 / 1 }
+  [data-state="live"] .actions button { height: 46px; font-size: 15px }
+  #livePanel { grid-area: 1 / 2 / 4 / 3; margin: 0; padding: 5px 13px 12px }
+  #liveValue { font-size: 19px }
+  #signalGraph { height: clamp(110px, 38svh, 186px) }
+  .traceKey { padding-top: 8px; margin: 0 0 4px; font-size: 13px }
+  #signals, #liveHint { font-size: 13px }
 }
