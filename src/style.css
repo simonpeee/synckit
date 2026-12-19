@@ -122,7 +122,41 @@ main:has([data-state="live"]) > :is(h1, .intro) { display: none }
   height: 100%;
   object-fit: cover;
 }
-#preview { visibility: hidden }
+#preview { visibility: hidden; object-fit: contain }
+#capture:is([data-state="live"],[data-state="recording"]) #frame { display: none }
+#sampleBox, #selection {
+  position: absolute; pointer-events: none; border: 2px solid #fff;
+  border-radius: 4px; box-shadow: 0 0 0 1px #27194d99, inset 0 0 0 1px #27194d99;
+}
+#sampleBox { display: none }
+#capture:is([data-state="live"],[data-state="recording"]) #sampleBox { display: block }
+#editArea {
+  position: absolute; bottom: var(--inset); right: var(--inset); gap: 6px;
+  padding: 0 12px; min-height: 36px; border-radius: 20px; font-size: 13px;
+  background: #100e24ce; color: white; border: 1px solid #ffffff40;
+}
+#editArea::before { content: ""; position: absolute; inset: -5px 0 }
+#editArea svg { width: 17px; height: 17px }
+#editArea.custom { background: #5134cc }
+[data-state="waiting"] #editArea { display: none }
+#retryMic, .areaTools button { color: var(--purple); min-height: 44px; font-size: 15px }
+#micDb { font-variant-numeric: tabular-nums }
+#areaSurface {
+  position: relative; margin: 14px auto 0; width: fit-content; max-width: 100%;
+  border-radius: 9px; overflow: hidden; touch-action: none; cursor: crosshair;
+  background: linear-gradient(#52496955 1px, transparent 1px), linear-gradient(90deg, #52496955 1px, transparent 1px), #27223c;
+  background-size: 10% 10%; user-select: none; -webkit-user-select: none;
+}
+#areaImage { display: block; width: auto; max-width: 100%; max-height: 37vh; max-height: 37svh; pointer-events: none }
+#selection {
+  background: #876cff22; box-shadow: 0 0 0 1px #4122ae, 0 0 0 1000px #100b2666, inset 0 0 0 1px #4122ae;
+  cursor: move; pointer-events: auto;
+}
+.areaTools, .dimension { display: flex; align-items: center; justify-content: space-between }
+.dimension { min-height: 44px; font-size: 15px; font-weight: 550; gap: 12px }
+.dimension input { min-width: 0; flex: 1; margin: 0; height: 40px; accent-color: var(--purple) }
+.dimension output { min-width: 45px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted) }
+#areaDialog .primary { margin-top: 12px }
 #capture:is([data-state="waiting"],[data-state="recording"],[data-state="live"]) #preview { visibility: visible; background: #151427 }
 #frame { position: absolute; inset: 12% 26% 27%; opacity: .91 }
 #frame i {
@@ -255,6 +289,8 @@ dialog video { width: 100%; aspect-ratio: 16 / 9; background: #111; border-radiu
   .traceKey { font-size: 13px; padding-top: 11px; margin-top: 1px }
   #signalGraph { height: clamp(130px, 19svh, 175px) }
   .viewer { --inset: 11px; aspect-ratio: 1.45; border-radius: 20px; background-size: auto 100% }
+  [data-state="recording"] .meter { left: 12px; transform: none; bottom: var(--inset); max-width: calc(100% - 140px) }
+  #editArea { font-size: 12px; min-height: 32px; padding: 0 10px }
   #frame { inset: 18.5% 16% 25% }
   #frame i { width: 19px; height: 19px; border-width: 2px 0 0 2px }
   .status, time { font-size: 12px; height: 25px; padding: 0 10px }

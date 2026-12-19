@@ -37,14 +37,25 @@ export async function decodeTones(file, signal, frequency = 1000) {
   return detectTones(samples ?? audio.getChannelData(0), rate ?? audio.sampleRate, frequency).map(ms => ms + start)
 }
 
-export function lightSampler(video) {
+export const defaultRegion = Object.freeze({ x: .3, y: .35, width: .4, height: .3 })
+
+// All positions are fractions of the complete video, independent of preview size.
+export function fitRegion({ x, y, width, height }) {
+  const clamp = (n, min, max) => Math.max(min, Math.min(max, n))
+  if (![x, y, width, height].every(Number.isFinite)) return { ...defaultRegion }
+  width = clamp(width, .05, 1)
+  height = clamp(height, .05, 1)
+  return { x: clamp(x, 0, 1 - width), y: clamp(y, 0, 1 - height), width, height }
+}
+
+export function lightSampler(video, region = defaultRegion) {
   const canvas = document.createElement('canvas')
   canvas.width = 32
   canvas.height = 18
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
   return () => {
     const w = video.videoWidth, h = video.videoHeight
-    ctx.drawImage(video, w * .3, h * .35, w * .4, h * .3, 0, 0, 32, 18)
+    ctx.drawImage(video, w * region.x, h * region.y, w * region.width, h * region.height, 0, 0, 32, 18)
     const pixels = ctx.getImageData(0, 0, 32, 18).data
     let light = 0
     for (let i = 0; i < pixels.length; i += 4) {
@@ -54,8 +65,8 @@ export function lightSampler(video) {
   }
 }
 
-function readFrames(video, signal, onProgress) {
-  const sampleLight = lightSampler(video)
+function readFrames(video, signal, onProgress, region) {
+  const sampleLight = lightSampler(video, region)
   const frames = []
   return new Promise((resolve, reject) => {
     let callback
@@ -93,7 +104,7 @@ function readFrames(video, signal, onProgress) {
   })
 }
 
-export async function analyze(file, video, signal, onProgress, frequency = 1000) {
+export async function analyze(file, video, signal, onProgress, frequency = 1000, region = defaultRegion) {
   if (!video.requestVideoFrameCallback) throw Error('Video analysis needs a newer browser. Try an updated version of Safari.')
   if (!file.size || file.size > 120 * 1024 * 1024) throw Error('Choose a nonempty video up to 120 MB and 30 seconds long.')
   const url = URL.createObjectURL(file)
@@ -104,7 +115,7 @@ export async function analyze(file, video, signal, onProgress, frequency = 1000)
     video.muted = true
     video.src = url
     const [frames, tones] = await Promise.all([
-      readFrames(video, local.signal, onProgress),
+      readFrames(video, local.signal, onProgress, region),
       decodeTones(file, local.signal, frequency)
     ])
     return measure(frames, tones)

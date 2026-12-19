@@ -21,8 +21,14 @@ For a local test on trusted Wi-Fi, run `python serve.py --bind 0.0.0.0` and open
 ## Measure sync
 
 1. Select [500 Hz](assets/sync-test-500.mp4), [1000 Hz](assets/sync-test.mp4) or [2000 Hz](assets/sync-test-2000.mp4) to change both the detector and the test clip. Choose **Any** for other pitches or an unknown tone. This setting plays the 1000 Hz clip and listens across frequencies.
-2. Play the clip through your normal TV input and speakers. The player loops six bright flashes with matching short tones over ten seconds. From your seat, center the TV and choose **Video** or **Live**.
+2. Play the clip through your normal TV input and speakers. The player loops six bright flashes with matching short tones over ten seconds. From your seat, aim at the TV and choose **Video** or **Live**.
 3. If audio is early, increase audio delay. If it is late, reduce audio delay, bypass sound processing or increase video delay. Measure again to confirm.
+
+### Flash area
+
+Tap **Flash area** on the preview. Tap the flashing part of the image or drag the box over it, adjust width and height, then tap **Apply flash area**. Choose **Default** for the central 40% by 30%, or **Full frame** to sample the whole picture.
+
+The selection is saved as a fraction of the full video frame on this device. Before capture, a grid represents the frame. During Live, recording or import analysis, the editor shows a snapshot. Applying an area in Live clears earlier readings. Recording continues while editing. Opening the editor during file analysis restarts analysis from the beginning on close.
 
 ### Live
 
@@ -30,7 +36,9 @@ Open the app over HTTPS on your phone and tap **Live** then **Start live**. Allo
 
 The reading uses up to five recent flashes and expires if the signal stops. Tap **Reset** after adjusting the receiver. **Stop live** saves a stable reading in History. **Cancel** discards it. Camera preview and microphone buffering can bias a live reading, so confirm small adjustments with Video.
 
-The live graph shows the last four seconds, with the newest samples on the right. Purple uses the left axis for brightness in the center of the camera frame (0–100%). Teal uses the right axis for the detected tone level (−80 to 0 dBFS, relative to digital full scale). Silence and rejected frequencies appear at the bottom. Dots mark detected onsets. A teal dot to the right of its purple partner means audio arrived late. **Reset** clears both traces.
+The live graph shows the last four seconds, with the newest samples on the right. Purple uses the left axis for brightness in the selected flash area (0–100%). Teal uses the right axis for microphone level (−80 to 0 dBFS, relative to digital full scale). The mic line responds to all sound. The numeric readout holds the highest short-window level for half a second. Dots mark detected flashes and matching tones. A teal dot to the right of its purple partner means audio arrived late. **Reset** clears both traces.
+
+If the line moves without tone markers, check that the frequency matches the clip or try **Any**. If the browser supplies only silence, SyncKit tries a second microphone reader. If **No mic signal** appears, check microphone permissions and the active input, then tap **Restart microphone**. This starts a new Live session with the device's default audio processing. Confirm precise offsets with Video because browser audio buffering can vary.
 
 ### Video
 

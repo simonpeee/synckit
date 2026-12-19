@@ -16,21 +16,39 @@ export function liveReading(frames, tones, nowMs) {
   }
 }
 
-export function monitor(video, audio, stream, frequency, update, draw) {
-  const input = audio.createMediaStreamSource(stream)
+export function micLevel(samples, start, size) {
+  let energy = 0
+  for (let i = start; i < start + size; i++) energy += samples[i] * samples[i]
+  return Math.sqrt(energy / size)
+}
+
+export function monitor(video, audio, stream, frequency, update, draw, region) {
+  const [mic] = stream.getAudioTracks()
+  if (!mic || mic.readyState === 'ended') throw Error('No microphone track')
+  const input = audio.createMediaStreamSource(new MediaStream([mic]))
   const analyser = audio.createAnalyser()
   analyser.fftSize = 8192
-  input.connect(analyser)
-  const sampleLight = lightSampler(video)
+  // Keep the graph rendering even in browsers that suspend unconnected analysers.
+  const mute = audio.createGain()
+  mute.gain.value = 0
+  input.connect(analyser).connect(mute).connect(audio.destination)
+  const sampleLight = lightSampler(video, region)
   const rate = audio.sampleRate
   const samples = new Float32Array(analyser.fftSize)
   const meter = toneMeter(rate, frequency)
   const levels = []
+  const micLevels = []
   const frames = []
   let cursor = Math.round(audio.currentTime * rate)
   let lastUpdate = -Infinity
   let reading = liveReading([], [], 0)
   let callback
+  let stopped = false
+  let processor
+  let triedWorklet = false
+  let lastPacket = -Infinity
+  let lastSignal = performance.now()
+  let peak = 0
 
   function captureFrame(now, metadata) {
     // Put frame timestamps on the same clock as the microphone samples.
@@ -44,49 +62,96 @@ export function monitor(video, audio, stream, frequency, update, draw) {
   callback = video.requestVideoFrameCallback(captureFrame)
 
   function reset() {
-    levels.length = frames.length = 0
+    levels.length = micLevels.length = frames.length = 0
     cursor = Math.round(audio.currentTime * rate)
     lastUpdate = -Infinity
+    lastSignal = performance.now()
+    peak = 0
     reading = liveReading([], [], 0)
     update(reading)
-    draw(frames, levels, 0, meter.stepMs, 0, reading)
+    draw(frames, micLevels, 0, meter.stepMs, 0, reading)
+  }
+
+  function consume(data, end) {
+    const first = end - data.length
+    if (cursor < first) return reset()
+    while (cursor + meter.size <= end) {
+      const rms = micLevel(data, cursor - first, meter.size)
+      peak = Math.max(peak, rms)
+      micLevels.push(rms)
+      levels.push(meter.level(data, cursor - first))
+      cursor += meter.size
+    }
+    const limit = Math.ceil(9500 / meter.stepMs)
+    if (levels.length > limit) {
+      micLevels.splice(0, levels.length - limit)
+      levels.splice(0, levels.length - limit)
+    }
+  }
+
+  // Keep the lower-latency analyser path for working microphones. Try the
+  // rendering thread separately if the analyser returns only digital silence.
+  function tryWorklet() {
+    triedWorklet = true
+    if (!audio.audioWorklet) return
+    audio.audioWorklet.addModule(new URL('./mic-worklet.mjs', import.meta.url)).then(() => {
+      if (stopped) return
+      const buffer = new Float32Array(4096)
+      let end = 0
+      processor = new AudioWorkletNode(audio, 'microphone-reader')
+      processor.port.onmessage = ({ data }) => {
+        if (stopped) return
+        if (end !== data.end - data.samples.length) buffer.fill(0)
+        end = data.end
+        buffer.copyWithin(0, data.samples.length)
+        buffer.set(data.samples, buffer.length - data.samples.length)
+        lastPacket = performance.now()
+        consume(buffer, end)
+      }
+      // The processor only writes to its message port. Its output is silent.
+      input.connect(processor).connect(audio.destination)
+    }).catch(() => { /* The connected analyser provides the same PCM windows. */ })
   }
 
   function poll() {
-    const end = Math.round(audio.currentTime * rate)
-    const first = end - samples.length
-    // Restart after a scheduling gap instead of joining nonadjacent samples.
-    if (cursor < first || end < cursor) return reset()
-    analyser.getFloatTimeDomainData(samples)
-    while (cursor + meter.size <= end) {
-      levels.push(meter.level(samples, cursor - first))
-      cursor += meter.size
+    const now = performance.now()
+    const nowMs = audio.currentTime * 1000
+    if (now - lastPacket > 100) {
+      analyser.getFloatTimeDomainData(samples)
+      consume(samples, Math.round(audio.currentTime * rate))
     }
-    const nowMs = end * 1000 / rate
-    const limit = Math.ceil(9500 / meter.stepMs)
-    if (levels.length > limit) levels.splice(0, levels.length - limit)
     const origin = (cursor - levels.length * meter.size) * 1000 / rate
-    if (nowMs - lastUpdate >= 150) {
-      lastUpdate = nowMs
+    if (now - lastUpdate >= 150) {
+      lastUpdate = now
       const tones = toneOnsets(levels, meter.stepMs).map(ms => ms + origin)
       reading = liveReading(frames, tones, nowMs)
+      if (peak > 0) lastSignal = now
+      if (!triedWorklet && now - lastSignal > 3000) tryWorklet()
+      // Hold the displayed peak briefly so a short beep is easy to read.
+      reading.micDb = toneDb(Math.max(peak, ...micLevels.slice(-100)))
+      reading.silent = mic.muted || !mic.enabled || now - lastSignal > 4200
+      peak = 0
       update(reading)
     }
-    draw(frames, levels, origin, meter.stepMs, nowMs, reading)
+    draw(frames, micLevels, origin, meter.stepMs, nowMs, reading)
   }
   const timer = setInterval(poll, 30)
   return {
     reset,
     stop() {
+      stopped = true
       clearInterval(timer)
       video.cancelVideoFrameCallback(callback)
       input.disconnect()
       analyser.disconnect()
+      processor?.port.close()
+      processor?.disconnect()
+      mute.disconnect()
     }
   }
 }
 
-// One clock for both traces. Silence and rejected frequencies sit at the floor.
+// One clock for both traces. The line shows microphone RMS, the dots show tones.
 const windowMs = 4000
 export function toneDb(level) {
   return Math.min(0, 20 * Math.log10(Math.max(.0001, level)))

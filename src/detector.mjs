@@ -46,7 +46,7 @@ export function toneMeter(rate, frequency = 1000) {
     const end = start + size
     let energy = 0
     for (let i = start; i < end; i++) energy += samples[i] ** 2
-    if (energy < size * 1e-7) return 0
+    if (energy < size * 1e-8) return 0
     let peak = 0
     for (const coefficient of coefficients) {
       let prev = 0, prev2 = 0
@@ -59,7 +59,7 @@ export function toneMeter(rate, frequency = 1000) {
       peak = Math.max(peak, power)
       if (peak > energy * .75) break
     }
-    if (peak <= energy * (frequency === 'any' ? .25 : .15)) return 0
+    if (peak <= energy * (frequency === 'any' ? .18 : .08)) return 0
     // A longer verification window distinguishes nearby pitches such as
     // 440 Hz and 500 Hz. The short window still locates the leading edge.
     if (frequency !== 'any' && start >= 3 * size) {
@@ -72,7 +72,7 @@ export function toneMeter(rate, frequency = 1000) {
         b = a
         a = next
       }
-      if (2 * (a * a + b * b - c * a * b) / (4 * size) < .15 * total) return 0
+      if (2 * (a * a + b * b - c * a * b) / (4 * size) < .08 * total) return 0
     }
     return Math.sqrt(peak / size)
   }
@@ -81,7 +81,7 @@ export function toneMeter(rate, frequency = 1000) {
 
 export function toneOnsets(levels, stepMs) {
   if (!levels.length) return []
-  const gate = Math.max(.0004, percentile(levels, .97) * .17, percentile(levels, .5) * 4)
+  const gate = Math.max(.0001, percentile(levels, .97) * .12, percentile(levels, .5) * 4)
   const tones = []
   let start = -1, last = -1, hits = 0
   for (let i = 0; i < levels.length; i++) {

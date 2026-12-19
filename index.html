@@ -59,6 +59,7 @@
       </div>
       <div class="viewer">
         <video id="preview" playsinline muted autoplay></video>
+        <div id="sampleBox" aria-hidden="true"></div>
         <div id="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
         <div class="status" role="status"><span id="status">Standby</span></div>
         <time id="time">00:00</time>
@@ -69,20 +70,25 @@
           <progress max="1" value="0"></progress>
         </div>
         <video id="scan" playsinline muted disablepictureinpicture></video>
+        <button id="editArea" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V4h5m8 0h5v4m0 8v4h-5m-8 0H3v-4"/><rect x="8" y="9" width="8" height="6" rx="1"/></svg>
+          Flash area
+        </button>
       </div>
       <div id="livePanel" hidden>
         <div class="liveTop">
           <strong id="liveValue" aria-live="polite"></strong>
           <button id="reset">Reset</button>
         </div>
-          <div class="traceKey" aria-hidden="true">
-            <span>Video flash <small>%</small></span>
-            <span>Audio tone <small>dBFS</small></span>
-          </div>
-          <canvas id="signalGraph" role="img" aria-describedby="signals"
-            aria-label="Last four seconds of screen brightness in percent and detected tone level in dBFS. Dots mark the start of each flash and tone."></canvas>
+        <div class="traceKey">
+          <span>Video flash <small>%</small></span>
+          <span>Mic <small id="micDb">≤−80 dBFS</small></span>
+        </div>
+        <canvas id="signalGraph" role="img" aria-describedby="signals"
+          aria-label="Last four seconds of screen brightness in percent and microphone level in dBFS. Dots mark the start of each flash and tone."></canvas>
         <p id="signals"></p>
         <p id="liveHint"></p>
+        <button id="retryMic" hidden>Restart microphone</button>
       </div>
       <div class="actions">
         <button class="primary" id="start"><svg><use href="#record"/></svg>Start recording</button>
@@ -111,11 +117,28 @@
     <footer><svg><use href="#lock"/></svg>Recordings stay on this device</footer>
   </main>
 
+  <dialog id="areaDialog" aria-labelledby="area-heading">
+    <h2 id="area-heading">Flash area</h2>
+    <p>Tap or drag to position the box over the part of the screen that flashes.</p>
+    <div id="areaSurface" tabindex="0" role="group" aria-label="Position flash area with the arrow keys">
+      <canvas id="areaImage" width="640" height="360"></canvas>
+      <div id="selection"></div>
+    </div>
+    <div class="areaTools">
+      <button id="defaultArea">Default</button>
+      <button id="fullArea">Full frame</button>
+    </div>
+    <label class="dimension">Width <input type="range" id="areaWidth" min="5" max="100"><output for="areaWidth"></output></label>
+    <label class="dimension">Height <input type="range" id="areaHeight" min="5" max="100"><output for="areaHeight"></output></label>
+    <p class="fine" id="areaNote"></p>
+    <button id="applyArea" class="primary">Apply flash area</button>
+  </dialog>
+
   <dialog id="guide" aria-labelledby="guide-heading">
     <h2 id="guide-heading">How to test sync</h2>
     <ol>
       <li><strong>Choose a tone and play the clip on your TV.</strong>Match the frequency on both devices, or choose Any to listen for other pitches. Loop the clip with sound on. It contains bright flashes and short tones.</li>
-      <li><strong>Measure from your seat.</strong>Center the TV for at least three flashes. Video lets you record or import from Photos. Live updates as you watch. Tap Reset after changing your settings, then Stop live to save a stable result.</li>
+      <li><strong>Measure from your seat.</strong>Use Flash area to frame the flashing part of the TV. Video lets you record or import from Photos. In Live, the mic line shows all sound and dots mark selected tones. Stop live to save after three matches.</li>
       <li><strong>Adjust and check again.</strong>Follow the suggested change on your receiver or TV, then repeat the test with the same input and sound mode.</li>
     </ol>
     <p>Live requires camera and microphone access over HTTPS. Preview latency can affect the estimate. Confirm with Video and keep the expected offset within ±650 ms.</p>

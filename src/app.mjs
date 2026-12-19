@@ -1,10 +1,16 @@
-import { analyze } from './analyze.mjs'
+import { analyze, defaultRegion, fitRegion } from './analyze.mjs'
 import { monitor, signalGraph } from './live.mjs'
 
 const $ = selector => document.querySelector(selector)
 const preview = $('#preview')
 const player = $('#player video')
 const frequency = $('#frequency')
+const region = { ...defaultRegion }
+const areaDialog = $('#areaDialog')
+try {
+  const saved = JSON.parse(localStorage.getItem('synckit-flash-area'))
+  if (saved) Object.assign(region, fitRegion(saved))
+} catch { /* Use the center of the frame when storage is unavailable. */ }
 let liveMode = false
 let current
 let history = []
@@ -128,6 +134,111 @@ function selectTone() {
   $('#notice').hidden = true
 }
 
+function drawRegion(box, area, width, height, left = 0, top = 0) {
+  Object.assign(box.style, {
+    left: left + area.x * width + 'px',
+    top: top + area.y * height + 'px',
+    width: area.width * width + 'px',
+    height: area.height * height + 'px'
+  })
+}
+
+function showSampleBox() {
+  $('#editArea').classList.toggle('custom', Object.keys(defaultRegion).some(key => region[key] !== defaultRegion[key]))
+  if (!preview.videoWidth || !preview.videoHeight) return
+  const w = preview.clientWidth, h = preview.clientHeight
+  const scale = Math.min(w / preview.videoWidth, h / preview.videoHeight)
+  const width = preview.videoWidth * scale, height = preview.videoHeight * scale
+  drawRegion($('#sampleBox'), region, width, height, (w - width) / 2, (h - height) / 2)
+}
+preview.addEventListener('resize', showSampleBox)
+new ResizeObserver(showSampleBox).observe(preview)
+showSampleBox()
+
+function setupAreaEditor() {
+  const surface = $('#areaSurface')
+  const image = $('#areaImage')
+  const inputs = { width: $('#areaWidth'), height: $('#areaHeight') }
+  let draft, drag, resumeFile
+
+  function render(area) {
+    draft = fitRegion(area)
+    drawRegion($('#selection'), draft, surface.clientWidth, surface.clientHeight)
+    for (const [key, input] of Object.entries(inputs)) {
+      input.value = Math.round(draft[key] * 100)
+      input.nextElementSibling.value = input.value + '%'
+    }
+  }
+  new ResizeObserver(() => { if (areaDialog.open) render(draft) }).observe(surface)
+  for (const [key, input] of Object.entries(inputs)) {
+    input.oninput = () => {
+      const pos = key === 'width' ? 'x' : 'y'
+      const size = input.valueAsNumber / 100
+      render({ ...draft, [key]: size, [pos]: draft[pos] + (draft[key] - size) / 2 })
+    }
+  }
+  function point(event) {
+    const bounds = surface.getBoundingClientRect()
+    return { x: (event.clientX - bounds.left) / bounds.width, y: (event.clientY - bounds.top) / bounds.height }
+  }
+  surface.onpointerdown = event => {
+    if (!event.isPrimary || event.button !== 0) return
+    const { x, y } = point(event)
+    if (event.target !== $('#selection')) render({ ...draft, x: x - draft.width / 2, y: y - draft.height / 2 })
+    drag = { id: event.pointerId, dx: x - draft.x, dy: y - draft.y }
+    surface.setPointerCapture(event.pointerId)
+  }
+  surface.onpointermove = event => {
+    if (event.pointerId !== drag?.id) return
+    const { x, y } = point(event)
+    render({ ...draft, x: x - drag.dx, y: y - drag.dy })
+  }
+  surface.onlostpointercapture = () => { drag = null }
+  surface.onkeydown = event => {
+    const move = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[event.key]
+    if (!move) return
+    event.preventDefault()
+    render({ ...draft, x: draft.x + move[0] * .01, y: draft.y + move[1] * .01 })
+  }
+  $('#defaultArea').onclick = () => render(defaultRegion)
+  $('#fullArea').onclick = () => render({ x: 0, y: 0, width: 1, height: 1 })
+  $('#editArea').onclick = () => {
+    const source = current?.file ? $('#scan') : preview
+    const ready = source.readyState >= 2 && source.videoWidth
+    const scale = ready ? Math.min(1, 960 / Math.max(source.videoWidth, source.videoHeight)) : 1
+    image.width = ready ? Math.round(source.videoWidth * scale) : 640
+    image.height = ready ? Math.round(source.videoHeight * scale) : 360
+    if (ready) image.getContext('2d').drawImage(source, 0, 0, image.width, image.height)
+    if (current?.file) {
+      resumeFile = current.file
+      current.abort()
+    }
+    $('#areaNote').textContent = resumeFile ? 'Analysis restarts from the beginning when you close this panel.'
+      : current?.monitor ? 'Applying a new area resets the live reading.'
+      : current?.recorder ? 'Recording continues while you adjust the area.'
+      : 'Saved for Live and Video. Open this panel during capture or analysis to position the box on a video frame.'
+    areaDialog.showModal()
+    render(region)
+  }
+  $('#applyArea').onclick = () => {
+    Object.assign(region, draft)
+    try { localStorage.setItem('synckit-flash-area', JSON.stringify(region)) } catch {}
+    showSampleBox()
+    current?.monitor?.reset()
+    areaDialog.close()
+  }
+  areaDialog.onclose = () => {
+    image.width = 0
+    if (resumeFile) {
+      const file = resumeFile
+      resumeFile = null
+      if (!document.hidden) processVideo(file)
+      else state('idle')
+    }
+  }
+}
+setupAreaEditor()
+
 $('#videoMode').onclick = () => setMode(false)
 $('#liveMode').onclick = () => setMode(true)
 frequency.onchange = selectTone
@@ -140,12 +251,19 @@ function error(message, camera = false) {
 }
 
 async function processVideo(file) {
+  if (areaDialog.open) {
+    areaDialog.addEventListener('close', () => {
+      if (!document.hidden) processVideo(file)
+    }, { once: true })
+    return
+  }
   const session = current = new AbortController()
+  session.file = file
   state('analyzing')
   try {
     const result = await analyze(file, $('#scan'), session.signal, progress => {
       $('progress').value = progress
-    }, frequency.value)
+    }, frequency.value, region)
     if (!session.signal.aborted) {
       state('idle')
       showResult(result)
@@ -186,10 +304,12 @@ function cancel() {
 function meter(session) {
   // This meter is only for feedback. Analysis uses the recorded audio track.
   const audio = session.audio = new AudioContext()
-  const input = audio.createMediaStreamSource(session.stream)
+  const input = audio.createMediaStreamSource(new MediaStream(session.stream.getAudioTracks()))
   const analyser = audio.createAnalyser()
   analyser.fftSize = 512
-  input.connect(analyser)
+  const mute = audio.createGain()
+  mute.gain.value = 0
+  input.connect(analyser).connect(mute).connect(audio.destination)
   const data = new Uint8Array(analyser.fftSize)
   const bars = Array.from({ length: 31 }, () => document.createElement('i'))
   $('.meter').replaceChildren(...bars)
@@ -203,14 +323,17 @@ function meter(session) {
   }
 }
 
-function updateLive(session, { flashes, tones, estimate }) {
-  const stable = estimate && estimate.count >= 3
+function updateLive(session, { flashes, tones, estimate, micDb = -80, silent }) {
+  const stable = !silent && estimate && estimate.count >= 3
   session.result = stable ? estimate : null
-  const reading = estimate ? Math.abs(estimate.delayMs) + ' ms · ' + describe(estimate.delayMs) : 'Listening…'
+  const reading = silent ? 'No mic signal' : estimate ? Math.abs(estimate.delayMs) + ' ms · ' + describe(estimate.delayMs) : 'Listening…'
+  $('#micDb').textContent = (micDb <= -80 ? '≤−80' : Math.round(micDb)) + ' dBFS'
+  $('#retryMic').hidden = !silent
   if ($('#liveValue').textContent !== reading) $('#liveValue').textContent = reading
   $('#signals').textContent = flashes + (flashes === 1 ? ' flash' : ' flashes') + ' · ' +
     tones + (tones === 1 ? ' tone' : ' tones') + ' · ' + (estimate?.count ?? 0) + ' matched'
-  $('#liveHint').textContent = stable ? 'Reset after adjusting, or stop to save.'
+  $('#liveHint').textContent = silent ? 'Check microphone access and disconnect any unused Bluetooth headset.'
+    : stable ? 'Reset after adjusting, or stop to save.'
     : estimate ? 'Preliminary estimate. Keep going for three matches.'
     : flashes >= 2 && !tones ? 'Check the volume and selected tone frequency.'
     : tones >= 2 && !flashes ? 'Center the screen and move closer to the TV.'
@@ -221,7 +344,7 @@ function startLive(session) {
   const { audio, stream } = session
   state('live')
   session.monitor = monitor(preview, audio, stream, frequency.value,
-    reading => updateLive(session, reading), signalGraph($('#signalGraph')))
+    reading => updateLive(session, reading), signalGraph($('#signalGraph')), region)
   session.monitor.reset()
   const interrupted = () => {
     if (current !== session) return
@@ -234,7 +357,7 @@ function startLive(session) {
   }
 }
 
-async function record(live = false) {
+async function record(live = false, retryMic = false) {
   const session = current = new AbortController()
   state('waiting')
   try {
@@ -245,12 +368,12 @@ async function record(live = false) {
     }
     const stream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } },
-      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+      audio: retryMic ? true : { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
     })
     if (session.signal.aborted) return stopStream(stream)
     session.stream = stream
     preview.muted = true
-    preview.srcObject = stream
+    preview.srcObject = new MediaStream(stream.getVideoTracks())
     await preview.play()
     if (session.signal.aborted) return
     const start = performance.now()
@@ -310,6 +433,10 @@ $('#goLive').onclick = () => {
   record(true)
 }
 $('#reset').onclick = () => current?.monitor?.reset()
+$('#retryMic').onclick = () => {
+  cancel()
+  record(true, true)
+}
 $('#stopLive').onclick = () => {
   const result = current?.result
   cancel()
@@ -326,7 +453,10 @@ for (const input of [$('#file'), $('#camera')]) {
     if (file) processVideo(file)
   }
 }
-window.addEventListener('pagehide', cancel)
+window.addEventListener('pagehide', () => {
+  areaDialog.close()
+  cancel()
+})
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && current?.monitor) {
     cancel()
