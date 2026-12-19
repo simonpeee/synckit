@@ -1,10 +1,41 @@
 import { analyze, defaultRegion, fitRegion } from './analyze.mjs'
-import { monitor, previewLayout, signalGraph } from './live.mjs'
+import { LiveSession, monitor, previewLayout, signalGraph } from './live.mjs'
 
 const $ = selector => document.querySelector(selector)
 const preview = $('#preview')
 const player = $('#player video')
 const frequency = $('#frequency')
+const sensitivity = { flash: 50, tone: 50 }
+try {
+  const saved = JSON.parse(localStorage.getItem('synckit-sensitivity'))
+  for (const key of Object.keys(sensitivity)) {
+    const value = saved?.[key]
+    if (Number.isInteger(value) && value >= 0 && value <= 100) sensitivity[key] = value
+  }
+} catch { /* Keep the default thresholds. */ }
+
+for (const key of Object.keys(sensitivity)) {
+  const slider = $('#' + key + 'Sensitivity')
+  slider.value = sensitivity[key]
+  const display = () => {
+    slider.nextElementSibling.value = slider.value + '%'
+    slider.setAttribute('aria-valuetext', slider.value + '%')
+  }
+  display()
+  slider.oninput = () => {
+    sensitivity[key] = slider.valueAsNumber
+    display()
+    try { localStorage.setItem('synckit-sensitivity', JSON.stringify(sensitivity)) } catch {}
+  }
+}
+$('#defaultSensitivity').onclick = () => {
+  for (const slider of document.querySelectorAll('#sensitivityDialog input')) {
+    slider.value = slider.defaultValue
+    slider.oninput()
+  }
+}
+$('#finishTuning').onclick = () => $('#sensitivityDialog').close()
+
 const region = { ...defaultRegion }
 const areaDialog = $('#areaDialog')
 try {
@@ -106,6 +137,8 @@ function state(name) {
   $('#livePanel').hidden = $('#stopLive').hidden = !live
   $('#reference').hidden = !idle
   frequency.disabled = $('#videoMode').disabled = $('#liveMode').disabled = !idle
+  $('#sensitivityButton').disabled = !idle && !live
+  $('#tuningCounts').hidden = !live
   $('#finish').hidden = $('#hint').hidden = !recording
   $('#cancel').hidden = idle
   $('#notice').hidden = true
@@ -225,7 +258,7 @@ function setupAreaEditor() {
       current.abort()
     }
     $('#areaNote').textContent = resumeFile ? 'Analysis restarts from the beginning when you close this panel.'
-      : current?.monitor ? 'Applying a new area resets the live reading.'
+      : current?.monitor ? 'A new area restarts the delay estimate and keeps your counts.'
       : current?.recorder ? 'Recording continues while you adjust the area.'
       : 'Saved for Live and Video. Open this panel during capture or analysis to position the box on a video frame.'
     areaDialog.showModal()
@@ -235,7 +268,7 @@ function setupAreaEditor() {
     Object.assign(region, draft)
     try { localStorage.setItem('synckit-flash-area', JSON.stringify(region)) } catch {}
     showSampleBox()
-    current?.monitor?.reset()
+    current?.monitor?.clearWindow()
     areaDialog.close()
   }
   areaDialog.onclose = () => {
@@ -274,7 +307,7 @@ async function processVideo(file) {
   try {
     const result = await analyze(file, $('#scan'), session.signal, progress => {
       $('progress').value = progress
-    }, frequency.value, region)
+    }, frequency.value, region, sensitivity)
     if (!session.signal.aborted) {
       state('idle')
       showResult(result)
@@ -334,20 +367,20 @@ function meter(session) {
   }
 }
 
-function updateLive(session, { flashes, tones, estimate, micDb = -80, silent }) {
+function updateLive(session, { flashes, tones, matched, flashTimes, toneTimes, estimate, micDb = -80, silent }) {
   const stable = !silent && estimate && estimate.count >= 3
-  session.result = stable ? estimate : null
+  session.result = stable ? { delayMs: estimate.delayMs, count: matched } : null
   const reading = silent ? 'No mic signal' : estimate ? Math.abs(estimate.delayMs) + ' ms · ' + describe(estimate.delayMs) : 'Listening…'
   $('#micDb').textContent = (micDb <= -80 ? '≤−80' : Math.round(micDb)) + ' dBFS'
   $('#retryMic').hidden = !silent
   if ($('#liveValue').textContent !== reading) $('#liveValue').textContent = reading
-  $('#signals').textContent = flashes + (flashes === 1 ? ' flash' : ' flashes') + ' · ' +
-    tones + (tones === 1 ? ' tone' : ' tones') + ' · ' + (estimate?.count ?? 0) + ' matched'
+  $('#tuningCounts').textContent = $('#signals').textContent = flashes + (flashes === 1 ? ' flash' : ' flashes') + ' · ' +
+    tones + (tones === 1 ? ' tone' : ' tones') + ' · ' + matched + ' matched'
   $('#liveHint').textContent = silent ? 'Check microphone access and disconnect any unused Bluetooth headset.'
     : stable ? 'Reset after adjusting, or stop to save.'
     : estimate ? 'Preliminary estimate. Keep going for three matches.'
-    : flashes >= 2 && !tones ? 'Check the volume and selected tone frequency.'
-    : tones >= 2 && !flashes ? 'Center the screen and move closer to the TV.'
+    : flashTimes.length >= 2 && !toneTimes.length ? 'Check the tone frequency or raise tone sensitivity.'
+    : toneTimes.length >= 2 && !flashTimes.length ? 'Check the flash area or raise flash sensitivity.'
     : 'Play the clip and keep the TV centered for three flashes.'
 }
 
@@ -355,8 +388,7 @@ function startLive(session) {
   const { audio, stream } = session
   state('live')
   session.monitor = monitor(preview, audio, stream, frequency.value,
-    reading => updateLive(session, reading), signalGraph($('#signalGraph')), region)
-  session.monitor.reset()
+    reading => updateLive(session, reading), signalGraph($('#signalGraph')), region, sensitivity, session.detections)
   const interrupted = () => {
     if (current !== session) return
     cancel()
@@ -368,8 +400,9 @@ function startLive(session) {
   }
 }
 
-async function record(live = false, retryMic = false) {
+async function record(live = false, previousDetections) {
   const session = current = new AbortController()
+  if (live) session.detections = previousDetections ?? new LiveSession()
   state('waiting')
   try {
     if (live) {
@@ -383,7 +416,7 @@ async function record(live = false, retryMic = false) {
         width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 },
         ...(live && { aspectRatio: { ideal: 16 / 9 } })
       },
-      audio: retryMic ? true : { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+      audio: previousDetections ? true : { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
     })
     if (session.signal.aborted) return stopStream(stream)
     session.stream = stream
@@ -449,8 +482,9 @@ $('#goLive').onclick = () => {
 }
 $('#reset').onclick = () => current?.monitor?.reset()
 $('#retryMic').onclick = () => {
+  const detections = current.detections
   cancel()
-  record(true, true)
+  record(true, detections)
 }
 $('#stopLive').onclick = () => {
   const result = current?.result

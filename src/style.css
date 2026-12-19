@@ -65,12 +65,12 @@ h1 { font-size: clamp(34px, 5vw, 44px); line-height: 1.12; font-weight: 700; let
 .intro { font-size: 18px; margin: 10px 0 22px; color: var(--muted); line-height: 1.42 }
 .settings, .modes, .tone, .liveTop { display: flex; align-items: center }
 .settings, .liveTop { justify-content: space-between }
-.settings { margin-bottom: 14px }
+.settings { margin-bottom: 14px; gap: 8px }
 .modes { padding: 4px; background: #eaeaf2; border-radius: 14px }
 .modes button { border-radius: 11px; height: 38px; font-size: 15px; width: 106px; color: var(--muted); gap: 7px }
 .modes [aria-pressed="true"] { background: white; box-shadow: 0 1px 4px #1919281a; color: #543bd1 }
 .modes svg, .tone svg { width: 19px; height: 19px }
-.tone { position: relative; color: var(--purple) }
+.tone { position: relative; color: var(--purple); margin-left: auto }
 .tone select {
   appearance: none; -webkit-appearance: none; background: white; color: #303044;
   border-radius: 13px; border: 1px solid var(--border); cursor: pointer;
@@ -78,8 +78,15 @@ h1 { font-size: clamp(34px, 5vw, 44px); line-height: 1.12; font-weight: 700; let
 }
 .tone svg { position: absolute; pointer-events: none; left: 14px }
 .tone svg:last-child { left: auto; right: 10px; color: var(--muted) }
-#capture:not([data-state="idle"]) .settings { pointer-events: none }
-.settings :disabled { opacity: 1 }
+.settings :disabled { opacity: 1; pointer-events: none }
+#sensitivityButton {
+  background: white; color: var(--purple); font-size: 15px; gap: 6px;
+  border: 1px solid var(--border); border-radius: 13px; height: 46px; padding: 0 13px;
+}
+#sensitivityButton:disabled { opacity: .5 }
+#sensitivityDialog .dimension { display: grid; grid-template-columns: 44px 1fr 45px }
+#toneSensitivity { accent-color: #008279 }
+#tuningCounts { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums }
 #livePanel {
   --flash: #6646e9;
   --sound: #008279;
@@ -278,9 +285,9 @@ dialog video { width: 100%; aspect-ratio: 16 / 9; background: #111; border-radiu
   nav svg { width: 18px; height: 18px }
   main { width: calc(100% - 40px); margin-top: 32px }
   .intro { font-size: 16px; margin: 8px 0 21px; text-wrap: pretty }
-  .modes button { width: 85px; font-size: 14px; gap: 5px }
-  .tone select { padding: 0 29px 0 36px }
-  .tone svg { left: 11px }
+  .modes button { width: min(85px, 21vw); font-size: 14px; gap: 5px }
+  .tone select { padding: 0 29px 0 13px }
+  .tone svg:first-child { display: none }
   .tone svg:last-child { right: 7px }
   #liveValue { font-size: 21px }
   main:has([data-state="live"]) { margin-top: 12px }
@@ -317,9 +324,15 @@ dialog video { width: 100%; aspect-ratio: 16 / 9; background: #111; border-radiu
   nav { gap: 12px }
   .actions button { font-size: 14px }
   .tile { display: none }
-  .modes button { width: 74px }
-  .tone select { padding-left: 13px }
-  .tone svg:first-child { display: none }
+  .modes svg { display: none }
+  .modes button { width: 58px }
+}
+@media (max-width: 650px), (orientation: landscape) and (max-height: 520px) {
+  #sensitivityButton { padding: 0; min-width: 44px }
+  #sensitivityButton span { display: none }
+  [data-state="live"] .modes { display: none }
+  [data-state="live"] #sensitivityButton { order: -1; padding: 0 12px }
+  [data-state="live"] #sensitivityButton span { display: inline }
 }
 @media (max-width: 650px) and (max-height: 740px) {
   body:has([data-state="live"]) header { display: none }

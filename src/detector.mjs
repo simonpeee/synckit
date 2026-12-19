@@ -9,22 +9,28 @@ function median(values) {
   return (sorted[middle] + sorted[sorted.length - 1 - middle]) / 2
 }
 
+// The midpoint preserves the original thresholds. Each 25 points halves the floor.
+function thresholdScale(sensitivity) {
+  return 2 ** ((50 - sensitivity) / 25)
+}
+
 // Use the presentation timestamp of the first bright frame, as shown in the recording.
-export function detectFlashes(frames) {
+export function detectFlashes(frames, sensitivity = 50) {
   if (frames.length < 10) return []
   const light = frames.map(frame => frame.light)
   const dark = percentile(light, 0.25)
   const range = percentile(light, 0.96) - dark
-  if (range < 12) return []
+  if (range < 12 * thresholdScale(sensitivity)) return []
+  const rise = range * (.75 - sensitivity / 200)
   const flashes = []
   let start = null
   for (let i = 1; i < frames.length; i++) {
     const { timeMs, light } = frames[i]
     const prev = frames[i - 1]
-    if (start === null && light >= dark + range * .5 && prev.light < dark + range * .5) {
+    if (start === null && light >= dark + rise && prev.light < dark + rise) {
       if (timeMs - prev.timeMs < 95) start = timeMs
     }
-    if (start !== null && light <= dark + range * .32) {
+    if (start !== null && light <= dark + rise * .64) {
       const width = timeMs - start
       if (width >= 65 && width <= 360) flashes.push(start)
       start = null
@@ -35,18 +41,21 @@ export function detectFlashes(frames) {
 
 // The live and file paths share 5 ms windows. Goertzel measures the energy at
 // a given pitch. In Any mode scan the audible spectrum at the window's bin spacing.
-export function toneMeter(rate, frequency = 1000) {
+export function toneMeter(rate, frequency = 1000, sensitivity = 50) {
   const size = Math.round(rate * .005)
   const stepMs = size * 1000 / rate
   const bins = frequency === 'any'
     ? Array.from({ length: Math.floor(Math.min(20000, rate / 2 - 1) * size / rate) }, (_, i) => (i + 1) * rate / size)
     : [Number(frequency)]
   const coefficients = bins.map(hz => 2 * Math.cos(2 * Math.PI * hz / rate))
+  const scale = thresholdScale(sensitivity)
+  const minEnergy = size * 1e-8 * scale ** 2
+  const minFraction = (frequency === 'any' ? .18 : .08) * Math.sqrt(scale)
   function level(samples, start) {
     const end = start + size
     let energy = 0
     for (let i = start; i < end; i++) energy += samples[i] ** 2
-    if (energy < size * 1e-8) return 0
+    if (energy < minEnergy) return 0
     let peak = 0
     for (const coefficient of coefficients) {
       let prev = 0, prev2 = 0
@@ -59,7 +68,7 @@ export function toneMeter(rate, frequency = 1000) {
       peak = Math.max(peak, power)
       if (peak > energy * .75) break
     }
-    if (peak <= energy * (frequency === 'any' ? .18 : .08)) return 0
+    if (peak <= energy * minFraction) return 0
     // A longer verification window distinguishes nearby pitches such as
     // 440 Hz and 500 Hz. The short window still locates the leading edge.
     if (frequency !== 'any' && start >= 3 * size) {
@@ -72,16 +81,18 @@ export function toneMeter(rate, frequency = 1000) {
         b = a
         a = next
       }
-      if (2 * (a * a + b * b - c * a * b) / (4 * size) < .08 * total) return 0
+      if (2 * (a * a + b * b - c * a * b) / (4 * size) < minFraction * total) return 0
     }
     return Math.sqrt(peak / size)
   }
   return { size, stepMs, level }
 }
 
-export function toneOnsets(levels, stepMs) {
+export function toneOnsets(levels, stepMs, sensitivity = 50) {
   if (!levels.length) return []
-  const gate = Math.max(.0001, percentile(levels, .97) * .12, percentile(levels, .5) * 4)
+  const scale = thresholdScale(sensitivity)
+  const gate = Math.max(.0001 * scale, percentile(levels, .97) * .12 * scale,
+    percentile(levels, .5) * 4 * Math.sqrt(scale))
   const tones = []
   let start = -1, last = -1, hits = 0
   for (let i = 0; i < levels.length; i++) {
@@ -98,13 +109,13 @@ export function toneOnsets(levels, stepMs) {
   return tones
 }
 
-export function detectTones(samples, rate, frequency = 1000) {
-  const meter = toneMeter(rate, frequency)
+export function detectTones(samples, rate, frequency = 1000, sensitivity = 50) {
+  const meter = toneMeter(rate, frequency, sensitivity)
   const levels = []
   for (let start = 0; start + meter.size <= samples.length; start += meter.size) {
     levels.push(meter.level(samples, start))
   }
-  return toneOnsets(levels, meter.stepMs)
+  return toneOnsets(levels, meter.stepMs, sensitivity)
 }
 
 // Match each pulse at most once. Clustering by offset accommodates other
@@ -137,12 +148,13 @@ export function matchPulses(flashes, tones) {
   return {
     delayMs: Math.round(median(stable.map(pair => pair.delay)) / 5) * 5 || 0,
     count: stable.length,
+    pairs: stable,
     lastMs: Math.max(stable.at(-1).flash, stable.at(-1).tone)
   }
 }
 
-export function measure(frames, tones) {
-  const flashes = detectFlashes(frames)
+export function measure(frames, tones, flashSensitivity) {
+  const flashes = detectFlashes(frames, flashSensitivity)
   if (flashes.length < 3) throw Error('Too few flashes. Center the TV, move closer and record at least three flashes.')
   if (tones.length < 3) throw Error('Too few tones. Check the selected frequency and volume, then record at least three tones.')
   const match = matchPulses(flashes, tones)

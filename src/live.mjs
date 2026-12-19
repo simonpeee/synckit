@@ -17,18 +17,55 @@ export function previewLayout(videoWidth, videoHeight, viewWidth, viewHeight, re
   }
 }
 
-// Keep recent signal levels only. Live analysis never builds or decodes a video.
-export function liveReading(frames, tones, nowMs) {
-  const flashes = detectFlashes(frames)
-  const recent = flashes.slice(-5)
-  const match = matchPulses(recent, tones)
-  const fresh = match && nowMs - match.lastMs < 3200
-  return {
-    flashes: flashes.length,
-    tones: tones.length,
-    flashTimes: flashes,
-    toneTimes: tones,
-    estimate: fresh ? match : null
+const bufferMs = 9500
+
+export class LiveSession {
+  constructor() {
+    this.reset()
+  }
+
+  reset() {
+    this.totals = { flashes: 0, tones: 0, matched: 0 }
+    this.clearWindow()
+  }
+
+  clearWindow() {
+    this.flashTimes = []
+    this.toneTimes = []
+    this.lastScan = this.lastFlash = this.lastTone = -Infinity
+  }
+
+  read(frames, tones, nowMs, flashSensitivity) {
+    // Scans overlap. Allow for the longest pulse and its trailing edge, but
+    // ignore old onsets exposed by a changing threshold or a clipped buffer.
+    const earliest = this.lastScan - 500
+    function append(times, candidates) {
+      const before = times.length
+      for (const ms of candidates) {
+        // A real pulse lasts at least 65 ms including the required quiet gap.
+        if (ms >= earliest && (!times.length || ms - times.at(-1) >= 65)) times.push(ms)
+      }
+      const added = times.length - before
+      while (times.length && times[0] < nowMs - bufferMs) times.shift()
+      return added
+    }
+    this.totals.flashes += append(this.flashTimes, detectFlashes(frames, flashSensitivity))
+    this.totals.tones += append(this.toneTimes, tones)
+    this.lastScan = nowMs
+
+    const match = matchPulses(this.flashTimes.slice(-5), this.toneTimes)
+    for (const { flash, tone } of match?.pairs ?? []) {
+      if (flash <= this.lastFlash || tone <= this.lastTone) continue
+      this.totals.matched++
+      this.lastFlash = flash
+      this.lastTone = tone
+    }
+    return {
+      ...this.totals,
+      flashTimes: this.flashTimes,
+      toneTimes: this.toneTimes,
+      estimate: match && nowMs - match.lastMs < 3200 ? match : null
+    }
   }
 }
 
@@ -38,7 +75,7 @@ export function micLevel(samples, start, size) {
   return Math.sqrt(energy / size)
 }
 
-export function monitor(video, audio, stream, frequency, update, draw, region) {
+export function monitor(video, audio, stream, frequency, update, draw, region, sensitivity = {}, session = new LiveSession()) {
   const [mic] = stream.getAudioTracks()
   if (!mic || mic.readyState === 'ended') throw Error('No microphone track')
   const input = audio.createMediaStreamSource(new MediaStream([mic]))
@@ -51,13 +88,14 @@ export function monitor(video, audio, stream, frequency, update, draw, region) {
   const sampleLight = lightSampler(video, region)
   const rate = audio.sampleRate
   const samples = new Float32Array(analyser.fftSize)
-  const meter = toneMeter(rate, frequency)
+  let toneSensitivity = sensitivity.tone
+  let meter = toneMeter(rate, frequency, toneSensitivity)
   const levels = []
   const micLevels = []
   const frames = []
   let cursor = Math.round(audio.currentTime * rate)
   let lastUpdate = -Infinity
-  let reading = liveReading([], [], 0)
+  let reading
   let callback
   let stopped = false
   let processor
@@ -72,25 +110,31 @@ export function monitor(video, audio, stream, frequency, update, draw, region) {
     const stamp = metadata.captureTime ?? metadata.presentationTime ?? now
     const timeMs = audio.currentTime * 1000 + stamp - performance.now()
     frames.push({ timeMs, light: sampleLight() })
-    while (frames.length && frames[0].timeMs < timeMs - 9500) frames.shift()
+    while (frames.length && frames[0].timeMs < timeMs - bufferMs) frames.shift()
     callback = video.requestVideoFrameCallback(captureFrame)
   }
   callback = video.requestVideoFrameCallback(captureFrame)
 
-  function reset() {
+  function clearWindow(resetTotals = false) {
+    if (resetTotals) session.reset()
+    else session.clearWindow()
     levels.length = micLevels.length = frames.length = 0
     cursor = Math.round(audio.currentTime * rate)
     lastUpdate = -Infinity
     lastSignal = performance.now()
     peak = 0
-    reading = liveReading([], [], 0)
+    reading = session.read([], [], 0)
     update(reading)
     draw(frames, micLevels, 0, meter.stepMs, 0, reading)
   }
 
   function consume(data, end) {
     const first = end - data.length
-    if (cursor < first) return reset()
+    if (cursor < first) return clearWindow()
+    if (toneSensitivity !== sensitivity.tone) {
+      toneSensitivity = sensitivity.tone
+      meter = toneMeter(rate, frequency, toneSensitivity)
+    }
     while (cursor + meter.size <= end) {
       const rms = micLevel(data, cursor - first, meter.size)
       peak = Math.max(peak, rms)
@@ -98,7 +142,7 @@ export function monitor(video, audio, stream, frequency, update, draw, region) {
       levels.push(meter.level(data, cursor - first))
       cursor += meter.size
     }
-    const limit = Math.ceil(9500 / meter.stepMs)
+    const limit = Math.ceil(bufferMs / meter.stepMs)
     if (levels.length > limit) {
       micLevels.splice(0, levels.length - limit)
       levels.splice(0, levels.length - limit)
@@ -139,8 +183,8 @@ export function monitor(video, audio, stream, frequency, update, draw, region) {
     const origin = (cursor - levels.length * meter.size) * 1000 / rate
     if (now - lastUpdate >= 150) {
       lastUpdate = now
-      const tones = toneOnsets(levels, meter.stepMs).map(ms => ms + origin)
-      reading = liveReading(frames, tones, nowMs)
+      const tones = toneOnsets(levels, meter.stepMs, toneSensitivity).map(ms => ms + origin)
+      reading = session.read(frames, tones, nowMs, sensitivity.flash)
       if (peak > 0) lastSignal = now
       if (!triedWorklet && now - lastSignal > 3000) tryWorklet()
       // Hold the displayed peak briefly so a short beep is easy to read.
@@ -151,9 +195,11 @@ export function monitor(video, audio, stream, frequency, update, draw, region) {
     }
     draw(frames, micLevels, origin, meter.stepMs, nowMs, reading)
   }
+  clearWindow()
   const timer = setInterval(poll, 30)
   return {
-    reset,
+    clearWindow,
+    reset: () => clearWindow(true),
     stop() {
       stopped = true
       clearInterval(timer)

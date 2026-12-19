@@ -28,7 +28,11 @@ For a local test on trusted Wi-Fi, run `python serve.py --bind 0.0.0.0` and open
 
 Tap **Flash area** on the preview. Tap the flashing part of the image or drag the box over it, adjust width and height, then tap **Apply flash area**. Choose **Default** for the central 40% by 30%, or **Full frame** to sample the whole picture.
 
-The selection is saved as a fraction of the full video frame on this device. Before capture, a grid represents the frame. During Live, recording or import analysis, the editor shows a snapshot. Applying an area in Live clears earlier readings. Recording continues while editing. Opening the editor during file analysis restarts analysis from the beginning on close.
+The selection is saved as a fraction of the full video frame on this device. Before capture, a grid represents the frame. During Live, recording or import analysis, the editor shows a snapshot. Applying an area in Live restarts the delay estimate and keeps the session totals. Recording continues while editing. Opening the editor during file analysis restarts analysis from the beginning on close.
+
+### Sensitivity
+
+Tap **Sensitivity** during Live or the sliders icon next to the frequency before starting a test. Raise **Flash** for dim flashes or **Tone** for quiet beeps. Lower the corresponding slider if extra detections appear. Watch the counts in the panel while the clip loops. Both controls start at 50% and are saved on this device for Live and Video. **Restore defaults** returns both to 50% and keeps the counts.
 
 ### Live
 
@@ -36,11 +40,11 @@ Open the app over HTTPS on your phone and tap **Live** then **Start live**. Allo
 
 Live requests a 16:9 camera feed. The preview fills the viewfinder, cropping around your flash area if the phone supplies a portrait feed. Tap **Fit frame** to see the entire image or **Fill view** to zoom back in. Switching views leaves the selected measurement area unchanged. Rotate the phone to landscape to see the preview and graph side by side.
 
-The reading uses up to five recent flashes and expires if the signal stops. Tap **Reset** after adjusting the receiver. **Stop live** saves a stable reading in History. **Cancel** discards it. Camera preview and microphone buffering can bias a live reading, so confirm small adjustments with Video.
+Flash, tone and match totals accumulate throughout the session until you tap **Reset**. The delay estimate uses up to five recent flashes and expires if the signal stops. Tap **Reset** after adjusting the receiver. **Stop live** saves a stable reading in History. **Cancel** discards it. Camera preview and microphone buffering can bias a live reading, so confirm small adjustments with Video.
 
 The live graph shows the last four seconds, with the newest samples on the right. Purple uses the left axis for brightness in the selected flash area (0–100%). Teal uses the right axis for microphone level (−80 to 0 dBFS, relative to digital full scale). The mic line responds to all sound. The numeric readout holds the highest short-window level for half a second. Dots mark detected flashes and matching tones. A teal dot to the right of its purple partner means audio arrived late. **Reset** clears both traces.
 
-If the line moves without tone markers, check that the frequency matches the clip or try **Any**. If the browser supplies only silence, SyncKit tries a second microphone reader. If **No mic signal** appears, check microphone permissions and the active input, then tap **Restart microphone**. This starts a new Live session with the device's default audio processing. Confirm precise offsets with Video because browser audio buffering can vary.
+If the line moves without tone markers, check that the frequency matches the clip or try **Any**. If the browser supplies only silence, SyncKit tries a second microphone reader. If **No mic signal** appears, check microphone permissions and the active input, then tap **Restart microphone**. This retries with the device's default audio processing and keeps the session totals. Confirm precise offsets with Video because browser audio buffering can vary.
 
 ### Video
 

@@ -2,7 +2,7 @@ import { detectTones, measure } from './detector.mjs'
 import { audioStart } from './timing.mjs'
 import { extractAudio, decodePackets } from './audio-track.mjs'
 
-export async function decodeTones(file, signal, frequency = 1000) {
+export async function decodeTones(file, signal, frequency = 1000, sensitivity) {
   const bytes = await file.arrayBuffer()
   const { offsetMs, trackMs, missing } = audioStart(bytes)
   if (missing) throw Error('This video has no audio track. Enable the microphone and record again, or import the original video with sound.')
@@ -34,7 +34,7 @@ export async function decodeTones(file, signal, frequency = 1000) {
     }
   }
   if (signal?.aborted) throw signal.reason
-  return detectTones(samples ?? audio.getChannelData(0), rate ?? audio.sampleRate, frequency).map(ms => ms + start)
+  return detectTones(samples ?? audio.getChannelData(0), rate ?? audio.sampleRate, frequency, sensitivity).map(ms => ms + start)
 }
 
 export const defaultRegion = Object.freeze({ x: .3, y: .35, width: .4, height: .3 })
@@ -104,7 +104,7 @@ function readFrames(video, signal, onProgress, region) {
   })
 }
 
-export async function analyze(file, video, signal, onProgress, frequency = 1000, region = defaultRegion) {
+export async function analyze(file, video, signal, onProgress, frequency = 1000, region = defaultRegion, sensitivity = {}) {
   if (!video.requestVideoFrameCallback) throw Error('Video analysis needs a newer browser. Try an updated version of Safari.')
   if (!file.size || file.size > 120 * 1024 * 1024) throw Error('Choose a nonempty video up to 120 MB and 30 seconds long.')
   const url = URL.createObjectURL(file)
@@ -116,9 +116,9 @@ export async function analyze(file, video, signal, onProgress, frequency = 1000,
     video.src = url
     const [frames, tones] = await Promise.all([
       readFrames(video, local.signal, onProgress, region),
-      decodeTones(file, local.signal, frequency)
+      decodeTones(file, local.signal, frequency, sensitivity.tone)
     ])
-    return measure(frames, tones)
+    return measure(frames, tones, sensitivity.flash)
   } finally {
     signal.removeEventListener('abort', stop)
     stop()

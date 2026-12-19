@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { detectTones, measure } from '../src/detector.mjs'
+import { detectFlashes, detectTones, measure } from '../src/detector.mjs'
 import { audioStart } from '../src/timing.mjs'
-import { liveReading, toneDb } from '../src/live.mjs'
+import { LiveSession, toneDb } from '../src/live.mjs'
 
 const pulses = [1000, 2500, 4000, 5500, 7000, 8500]
 function video(onsets = pulses) {
@@ -46,24 +46,91 @@ test('Any accepts pitches outside the preset list and rejects broadband noise', 
 
 test('live readings start with one pair, update, and expire after signal loss', () => {
   const tones = pulses.map(t => t + 120)
-  const first = liveReading(video().slice(0, 60), tones.slice(0, 1), 2000)
+  const session = new LiveSession()
+  const first = session.read(video().slice(0, 60), tones.slice(0, 1), 2000)
   assert.equal(first.estimate.count, 1)
   assert.equal(first.estimate.delayMs, 120)
-  const full = liveReading(video(), tones, 9500)
+  const full = session.read(video(), tones, 9500)
+  assert.equal(full.matched, 6)
   assert.equal(full.estimate.count, 5)
   assert.equal(full.estimate.delayMs, 120)
-  assert.equal(liveReading(video(), tones, 12000).estimate, null)
-  assert.equal(liveReading(video(), [], 9500).estimate, null)
+  assert.equal(session.read(video(), tones, 12000).estimate, null)
+  assert.equal(new LiveSession().read(video(), [], 9500).estimate, null)
 })
 
 test('live markers use the actual audio and video onset timestamps', () => {
   const early = pulses.map(t => t - 85)
-  const reading = liveReading(video(), early, 9000)
+  const session = new LiveSession()
+  const reading = session.read(video(), early, 9000)
   assert.deepEqual(reading.flashTimes, pulses)
   assert.deepEqual(reading.toneTimes, early)
-  const cleared = liveReading([], [], 0)
+  session.reset()
+  const cleared = session.read([], [], 0)
   assert.deepEqual(cleared.flashTimes, [])
   assert.deepEqual(cleared.toneTimes, [])
+})
+
+test('live totals survive rolling windows, repeated scans and silence until reset', () => {
+  const session = new LiveSession()
+  session.read(video().slice(0, 60), pulses.slice(0, 1), 2000)
+  const first = session.read(video(), pulses, 9500)
+  const later = session.read(video().slice(60), pulses.slice(1), 11500)
+  assert.equal(later.tones, first.tones)
+  assert.equal(later.flashes, first.flashes)
+  assert.equal(later.matched, 6)
+  const next = session.read([], [8501, 12100], 12400)
+  assert.equal(next.tones, 7)
+  const silent = session.read([], [], 23000)
+  assert.equal(silent.tones, 7)
+  assert.equal(silent.flashes, 6)
+  assert.deepEqual(silent.toneTimes, [])
+  assert.equal(silent.estimate, null)
+  session.clearWindow()
+  assert.equal(session.read([], [100], 500).tones, 8)
+  session.reset()
+  assert.deepEqual(session.totals, { flashes: 0, tones: 0, matched: 0 })
+})
+
+test('a minute of live pulses counts each pair once even as the audio buffer cuts into tones', () => {
+  const session = new LiveSession()
+  const starts = Array.from({ length: 40 }, (_, i) => 1000 + i * 1500)
+  const frames = Array.from({ length: 6 }, (_, i) =>
+    video().map(({ timeMs }) => {
+      const ms = timeMs + i * 10000
+      return { timeMs: ms, light: ms >= 1000 && (ms - 1000) % 1500 < 150 ? 200 : 30 }
+    })).flat()
+  for (let now = 150; now <= 60000; now += 150) {
+    const first = now - 9500
+    const window = frames.filter(frame => frame.timeMs >= first && frame.timeMs <= now)
+    const confirmed = starts.filter(ms => ms + 120 + 175 <= now)
+    const tones = confirmed.map(ms => ms + 120).filter(ms => ms + 100 >= first)
+      .map(ms => Math.max(ms, first))
+    const reading = session.read(window, tones, now)
+    assert.equal(reading.tones, confirmed.length)
+  }
+  assert.deepEqual(session.totals, { flashes: 40, tones: 40, matched: 40 })
+})
+
+test('flash sensitivity changes the minimum contrast for video and live readings', () => {
+  const dim = video().map(({ timeMs, light }) => ({ timeMs, light: light / 10 }))
+  assert.deepEqual(detectFlashes(dim), [])
+  assert.deepEqual(measure(dim, pulses, 75), { delayMs: 0, count: 6 })
+  const session = new LiveSession()
+  assert.equal(session.read(dim, [], 9500, 75).flashes, 6)
+  assert.equal(session.read(dim, [], 9700, 25).flashes, 6)
+  assert.deepEqual(detectFlashes(dim, 25), [])
+})
+
+test('tone sensitivity sets the quietest detectable pulse for selected and Any tones', () => {
+  for (const frequency of [1000, 'any']) {
+    const samples = new Float32Array(48000)
+    for (let i = 4800; i < 12000; i++) samples[i] = .0001 * Math.sin(i * Math.PI / 24)
+    assert.deepEqual(detectTones(samples, 48000, frequency), [])
+    assert.deepEqual(detectTones(samples, 48000, frequency, 75), [100])
+    const louder = samples.map(value => value * 2)
+    assert.deepEqual(detectTones(louder, 48000, frequency), [100])
+    assert.deepEqual(detectTones(louder, 48000, frequency, 25), [])
+  }
 })
 
 test('the audio axis measures amplitude relative to full scale and floors silence', () => {

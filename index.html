@@ -56,6 +56,12 @@
           </select>
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
         </label>
+        <button id="sensitivityButton" data-open="sensitivityDialog" aria-haspopup="dialog" aria-label="Sensitivity" title="Sensitivity">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/>
+          </svg>
+          <span>Sensitivity</span>
+        </button>
       </div>
       <div class="viewer">
         <video id="preview" playsinline muted autoplay></video>
@@ -120,6 +126,19 @@
     </section>
     <footer><svg><use href="#lock"/></svg>Recordings stay on this device</footer>
   </main>
+
+  <dialog id="sensitivityDialog" aria-labelledby="sensitivity-heading">
+    <h2 id="sensitivity-heading">Sensitivity</h2>
+    <p>Raise sensitivity for dim flashes or quiet tones. Lower it if you see extra detections.</p>
+    <label class="dimension">Flash <input type="range" id="flashSensitivity" min="0" max="100" value="50"><output for="flashSensitivity"></output></label>
+    <label class="dimension">Tone <input type="range" id="toneSensitivity" min="0" max="100" value="50"><output for="toneSensitivity"></output></label>
+    <p id="tuningCounts" hidden></p>
+    <p class="fine">Changes apply immediately and are saved for Live and Video.</p>
+    <div class="areaTools">
+      <button id="defaultSensitivity">Restore defaults</button>
+      <button id="finishTuning">Done</button>
+    </div>
+  </dialog>
 
   <dialog id="areaDialog" aria-labelledby="area-heading">
     <h2 id="area-heading">Flash area</h2>
