@@ -36,11 +36,13 @@ The selection is saved as a fraction of the full video frame on this device. Bef
 
 ### Sensitivity
 
-Tap **Sensitivity** during Live or the sliders icon next to the frequency before starting a test. Raise **Flash** for dim flashes or **Tone** for quiet beeps. Lower the corresponding slider if extra detections appear. Watch the counts in the panel while the clip loops. Both controls start at 50% and are saved on this device for Live and Video. **Restore defaults** returns both to 50% and keeps the counts.
+Tap **Sensitivity** during Live or the sliders icon next to the frequency before starting a test. Raise **Flash** for dim flashes or **Tone** for quiet beeps. Lower the corresponding slider if extra detections appear. Both start at 50%.
+
+Use **Min level** under the Live graph to move the dashed orange line above the room noise and below the tone peaks. Moving right raises the minimum microphone level from −80 toward 0 dBFS. The default is −50 dBFS. All three settings are saved for Live and Video. **Restore defaults** keeps your counts.
 
 ### Live
 
-Open the app over HTTPS on your phone and tap **Live** then **Start live**. Allow the microphone and camera. Keep the page visible. The app compares screen brightness and microphone levels continuously without saving a video. A preliminary estimate appears after one pair. Three consistent pairs are needed to save a measurement.
+Open the app over HTTPS on your phone. **Live** and **Any** frequency are selected by default. Tap **Start live** and allow the microphone and camera. Keep the page visible. The app compares screen brightness and microphone levels continuously without saving a video. A preliminary estimate appears after one pair. Three consistent pairs are needed to save a measurement.
 
 You can switch tone frequencies during Live. The graph and delay estimate start fresh for the new frequency. Session counts continue until you tap **Reset**.
 

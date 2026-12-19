@@ -1,5 +1,5 @@
-import { analyze, defaultRegion, fitRegion } from './analyze.mjs?v=5'
-import { LiveSession, monitor, openCapture, previewLayout, signalGraph, trackSettings } from './live.mjs?v=5'
+import { analyze, defaultRegion, fitRegion } from './analyze.mjs?v=0.2'
+import { LiveSession, monitor, openCapture, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.2'
 
 const $ = selector => document.querySelector(selector)
 const preview = $('#preview')
@@ -7,27 +7,32 @@ const viewer = preview.parentElement
 let previewWidth = 0, previewHeight = 0
 const player = $('#player video')
 const frequency = $('#frequency')
-const sensitivity = { flash: 50, tone: 50 }
+const sensitivity = {}
+let savedSensitivity
 try {
-  const saved = JSON.parse(localStorage.getItem('synckit-sensitivity'))
-  for (const key of Object.keys(sensitivity)) {
-    const value = saved?.[key]
-    if (Number.isInteger(value) && value >= 0 && value <= 100) sensitivity[key] = value
-  }
+  savedSensitivity = JSON.parse(localStorage.getItem('synckit-sensitivity'))
 } catch { /* Keep the default thresholds. */ }
 
-for (const key of Object.keys(sensitivity)) {
+for (const key of ['flash', 'tone', 'minimumDb']) {
   const slider = $('#' + key + 'Sensitivity')
-  slider.value = sensitivity[key]
-  const display = () => {
-    slider.nextElementSibling.value = slider.value + '%'
-    slider.setAttribute('aria-valuetext', slider.value + '%')
+  const controls = key === 'minimumDb' ? [slider, $('#liveMinimum')] : [slider]
+  function display(value) {
+    sensitivity[key] = value
+    const label = value + (key === 'minimumDb' ? ' dBFS' : '%')
+    for (const control of controls) {
+      control.value = value
+      control.nextElementSibling.value = label
+      control.setAttribute('aria-valuetext', label)
+    }
   }
-  display()
-  slider.oninput = () => {
-    sensitivity[key] = slider.valueAsNumber
-    display()
-    try { localStorage.setItem('synckit-sensitivity', JSON.stringify(sensitivity)) } catch {}
+  const saved = savedSensitivity?.[key]
+  display(Number.isInteger(saved) && saved >= Number(slider.min) && saved <= Number(slider.max)
+    ? saved : Number(slider.defaultValue))
+  for (const control of controls) {
+    control.oninput = () => {
+      display(control.valueAsNumber)
+      try { localStorage.setItem('synckit-sensitivity', JSON.stringify(sensitivity)) } catch {}
+    }
   }
 }
 $('#defaultSensitivity').onclick = () => {
@@ -44,7 +49,7 @@ try {
   const saved = JSON.parse(localStorage.getItem('synckit-flash-area'))
   if (saved) Object.assign(region, fitRegion(saved))
 } catch { /* Use the center of the frame when storage is unavailable. */ }
-let liveMode = false
+let liveMode = true
 let fillPreview = true
 let liveCamera
 let current
@@ -435,7 +440,7 @@ function startLive(session) {
   state('live')
   liveCamera = trackSettings(stream.getVideoTracks()[0])
   session.monitor = monitor(preview, audio, stream, frequency.value,
-    reading => updateLive(session, reading), signalGraph($('#signalGraph')), region, sensitivity, session.detections)
+    reading => updateLive(session, reading), signalGraph($('#signalGraph'), sensitivity), region, sensitivity, session.detections)
   const interrupted = () => {
     if (current !== session) return
     cancel()

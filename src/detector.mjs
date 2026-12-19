@@ -41,7 +41,7 @@ export function detectFlashes(frames, sensitivity = 50) {
 
 // The live and file paths share 5 ms windows. Goertzel measures the energy at
 // a given pitch. In Any mode scan the audible spectrum at the window's bin spacing.
-export function toneMeter(rate, frequency = 1000, sensitivity = 50) {
+export function toneMeter(rate, frequency = 1000, sensitivity = 50, minimumDb = -Infinity) {
   const size = Math.round(rate * .005)
   const stepMs = size * 1000 / rate
   const bins = frequency === 'any'
@@ -49,7 +49,8 @@ export function toneMeter(rate, frequency = 1000, sensitivity = 50) {
     : [Number(frequency)]
   const coefficients = bins.map(hz => 2 * Math.cos(2 * Math.PI * hz / rate))
   const scale = thresholdScale(sensitivity)
-  const minEnergy = size * 1e-8 * scale ** 2
+  // Match the graph's 5 ms microphone RMS before evaluating pitch.
+  const minEnergy = size * Math.max(1e-8 * scale ** 2, 10 ** (minimumDb / 10))
   const minFraction = (frequency === 'any' ? .18 : .08) * Math.sqrt(scale)
   function level(samples, start) {
     const end = start + size
@@ -124,8 +125,8 @@ export function toneOnsets(levels, stepMs, sensitivity = 50) {
   return tones
 }
 
-export function detectTones(samples, rate, frequency = 1000, sensitivity = 50) {
-  const meter = toneMeter(rate, frequency, sensitivity)
+export function detectTones(samples, rate, frequency = 1000, sensitivity = 50, minimumDb) {
+  const meter = toneMeter(rate, frequency, sensitivity, minimumDb)
   const levels = []
   for (let start = 0; start + meter.size <= samples.length; start += meter.size) {
     levels.push(meter.level(samples, start))

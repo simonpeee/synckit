@@ -1,8 +1,8 @@
-import { detectTones, measure } from './detector.mjs?v=5'
+import { detectTones, measure } from './detector.mjs?v=0.2'
 import { audioStart } from './timing.mjs'
 import { extractAudio, decodePackets } from './audio-track.mjs'
 
-export async function decodeTones(file, signal, frequency = 1000, sensitivity) {
+export async function decodeTones(file, signal, frequency = 1000, sensitivity, minimumDb) {
   const bytes = await file.arrayBuffer()
   const { offsetMs, trackMs, missing } = audioStart(bytes)
   if (missing) throw Error('This video has no audio track. Enable the microphone and record again, or import the original video with sound.')
@@ -34,7 +34,8 @@ export async function decodeTones(file, signal, frequency = 1000, sensitivity) {
     }
   }
   if (signal?.aborted) throw signal.reason
-  return detectTones(samples ?? audio.getChannelData(0), rate ?? audio.sampleRate, frequency, sensitivity).map(ms => ms + start)
+  return detectTones(samples ?? audio.getChannelData(0), rate ?? audio.sampleRate, frequency, sensitivity, minimumDb)
+    .map(ms => ms + start)
 }
 
 export const defaultRegion = Object.freeze({ x: .3, y: .35, width: .4, height: .3 })
@@ -116,7 +117,7 @@ export async function analyze(file, video, signal, onProgress, frequency = 1000,
     video.src = url
     const [frames, tones] = await Promise.all([
       readFrames(video, local.signal, onProgress, region),
-      decodeTones(file, local.signal, frequency, sensitivity.tone)
+      decodeTones(file, local.signal, frequency, sensitivity.tone, sensitivity.minimumDb)
     ])
     return measure(frames, tones, sensitivity.flash)
   } finally {

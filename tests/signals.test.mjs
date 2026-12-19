@@ -133,6 +133,19 @@ test('quiet 1 kHz pulses at around -74 dBFS still register', () => {
   assert.deepEqual(detectTones(samples, 48000), [100])
 })
 
+test('the minimum dBFS threshold rejects quiet tones even at maximum pitch sensitivity', () => {
+  const samples = new Float32Array(48000)
+  for (const [start, db] of [[4800, -56], [24000, -38]]) {
+    const amplitude = Math.SQRT2 * 10 ** (db / 20)
+    for (let i = start; i < start + 4800; i++) samples[i] = amplitude * Math.sin(i * Math.PI / 24)
+  }
+  for (const selection of [1000, 'any']) {
+    assert.deepEqual(detectTones(samples, 48000, selection, 100, -50), [500])
+    assert.deepEqual(detectTones(samples, 48000, selection, 100, -60), [100, 500])
+    assert.deepEqual(detectTones(samples, 48000, selection, 100, -30), [])
+  }
+})
+
 test('changing Live frequency clears prior matches from the estimate and preserves the totals', t => {
   globalThis.document = { createElement: () => ({ getContext: () => ({}) }) }
   globalThis.MediaStream = class {}

@@ -4,6 +4,7 @@
   background: #f7f7fb;
   --purple: #6246ed;
   --muted: #636476;
+  --threshold: #ae5600;
   --border: #e3e3ed;
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
@@ -88,6 +89,12 @@ h1 { font-size: clamp(34px, 5vw, 44px); line-height: 1.12; font-weight: 700; let
 #sensitivityButton:disabled { opacity: .5 }
 #sensitivityDialog .dimension { display: grid; grid-template-columns: 44px 1fr 45px }
 #toneSensitivity { accent-color: #008279 }
+.dimension.threshold { font-size: 14px; gap: 8px; color: var(--threshold) }
+#sensitivityDialog .threshold { display: flex }
+.dimension.threshold input { accent-color: var(--threshold) }
+.dimension.threshold output { min-width: 72px; color: inherit }
+#livePanel .threshold { margin-top: -6px }
+#livePanel .threshold::before { content: ""; width: 17px; border-top: 2px dashed }
 #tuningCounts { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums }
 #capture {
   --flash: #6646e9;

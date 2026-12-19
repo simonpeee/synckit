@@ -1,5 +1,5 @@
-import { lightSampler } from './analyze.mjs?v=5'
-import { detectFlashes, matchPulses, toneMeter, toneOnsets } from './detector.mjs?v=5'
+import { lightSampler } from './analyze.mjs?v=0.2'
+import { detectFlashes, matchPulses, toneMeter, toneOnsets } from './detector.mjs?v=0.2'
 
 export async function openCapture(devices, { live, camera, audio, signal }) {
   const video = {
@@ -195,7 +195,8 @@ export function monitor(video, audio, stream, frequency, update, draw, region, s
   const rate = audio.sampleRate
   const samples = new Float32Array(analyser.fftSize)
   let toneSensitivity = sensitivity.tone
-  let meter = toneMeter(rate, frequency, toneSensitivity)
+  let minimumDb = sensitivity.minimumDb
+  let meter = toneMeter(rate, frequency, toneSensitivity, minimumDb)
   const levels = []
   const micLevels = []
   const frames = []
@@ -243,9 +244,10 @@ export function monitor(video, audio, stream, frequency, update, draw, region, s
   function consume(data, end) {
     const first = end - data.length
     if (cursor < first) return clearWindow()
-    if (toneSensitivity !== sensitivity.tone) {
+    if (toneSensitivity !== sensitivity.tone || minimumDb !== sensitivity.minimumDb) {
       toneSensitivity = sensitivity.tone
-      meter = toneMeter(rate, frequency, toneSensitivity)
+      minimumDb = sensitivity.minimumDb
+      meter = toneMeter(rate, frequency, toneSensitivity, minimumDb)
     }
     while (cursor + meter.size <= end) {
       const rms = micLevel(data, cursor - first, meter.size)
@@ -315,7 +317,7 @@ export function monitor(video, audio, stream, frequency, update, draw, region, s
     setFrequency(next) {
       if (next === frequency) return
       frequency = next
-      meter = toneMeter(rate, frequency, toneSensitivity)
+      meter = toneMeter(rate, frequency, toneSensitivity, minimumDb)
       // Levels from the previous pitch cannot be used to match this one.
       clearWindow()
     },
@@ -352,11 +354,12 @@ export function toneDb(level) {
   return Math.min(0, 20 * Math.log10(Math.max(.0001, level)))
 }
 
-export function signalGraph(canvas) {
+export function signalGraph(canvas, sensitivity) {
   const ctx = canvas.getContext('2d')
   const styles = getComputedStyle(canvas)
   const flash = styles.getPropertyValue('--flash').trim()
   const sound = styles.getPropertyValue('--sound').trim()
+  const threshold = styles.getPropertyValue('--threshold').trim()
 
   return (frames, levels, origin, stepMs, nowMs, reading) => {
     const width = canvas.clientWidth, height = canvas.clientHeight
@@ -422,6 +425,16 @@ export function signalGraph(canvas) {
     if (firstFrame >= 0) trace(frames, Math.max(0, firstFrame - 1), i => frames[i].timeMs, lightY, flash)
     const firstLevel = Math.max(0, Math.floor((startMs - origin) / stepMs))
     trace(levels, firstLevel, i => origin + i * stepMs, levelY, sound)
+
+    const thresholdY = y(1 + sensitivity.minimumDb / 80)
+    ctx.beginPath()
+    ctx.strokeStyle = threshold
+    ctx.lineWidth = 1.5
+    ctx.setLineDash([5, 4])
+    ctx.moveTo(left, thresholdY)
+    ctx.lineTo(right, thresholdY)
+    ctx.stroke()
+    ctx.setLineDash([])
 
     // Mark the measured leading edge, even when confirmation arrives later.
     function mark(ms, row, color) {
