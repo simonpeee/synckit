@@ -105,6 +105,26 @@ export function micLevel(samples, start, size) {
   return Math.sqrt(energy / size)
 }
 
+// A browser can expose these APIs but reject reads for a live MediaStream.
+// Optional metadata must never interrupt capture or the other diagnostics.
+export function trackSettings(track) {
+  try {
+    return track?.getSettings?.() ?? {}
+  } catch {
+    return {}
+  }
+}
+
+export function playbackCounts(video) {
+  try {
+    const quality = video.getVideoPlaybackQuality?.()
+    if (Number.isFinite(quality?.totalVideoFrames) && Number.isFinite(quality.droppedVideoFrames)) {
+      return { total: quality.totalVideoFrames, dropped: quality.droppedVideoFrames }
+    }
+  } catch { /* Frame timestamps are still usable without playback counters. */ }
+  return null
+}
+
 // Use the same timestamp for the detector and diagnostics. Keep only the last
 // two seconds of timing data, independent of the signal analysis buffers.
 export class FrameTiming {
@@ -182,7 +202,7 @@ export function monitor(video, audio, stream, frequency, update, draw, region, s
   let lastSignal = performance.now()
   let peak = 0
   let timing = new FrameTiming()
-  let baseline = video.getVideoPlaybackQuality?.()
+  let baseline = playbackCounts(video)
 
   function captureFrame(now, metadata) {
     // Put frame timestamps on the same clock as the microphone samples.
@@ -198,7 +218,7 @@ export function monitor(video, audio, stream, frequency, update, draw, region, s
   function clearWindow(resetTotals = false) {
     if (resetTotals) {
       timing = new FrameTiming()
-      baseline = video.getVideoPlaybackQuality?.()
+      baseline = playbackCounts(video)
       session.reset()
     }
     else session.clearWindow()
@@ -286,12 +306,13 @@ export function monitor(video, audio, stream, frequency, update, draw, region, s
     reset: () => clearWindow(true),
     diagnostics() {
       const now = performance.now()
-      const quality = video.getVideoPlaybackQuality?.()
-      const latency = mic.getSettings?.().latency
+      const quality = playbackCounts(video)
+      baseline ??= quality
+      const latency = trackSettings(mic).latency
       return {
         ...timing.read(now),
-        dropped: quality && baseline && quality.totalVideoFrames > baseline.totalVideoFrames
-          ? Math.max(0, quality.droppedVideoFrames - baseline.droppedVideoFrames) : null,
+        dropped: quality && quality.total > baseline.total
+          ? Math.max(0, quality.dropped - baseline.dropped) : null,
         micMs: Number.isFinite(latency) ? latency * 1000 : null,
         audioClock: now - lastPacket > 100 ? 'AudioContext.currentTime' : 'AudioWorklet.currentFrame',
         rate

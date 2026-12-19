@@ -1,5 +1,5 @@
 import { analyze, defaultRegion, fitRegion } from './analyze.mjs'
-import { LiveSession, monitor, openCapture, previewLayout, signalGraph } from './live.mjs'
+import { LiveSession, monitor, openCapture, previewLayout, signalGraph, trackSettings } from './live.mjs?v=2'
 
 const $ = selector => document.querySelector(selector)
 const preview = $('#preview')
@@ -115,8 +115,8 @@ for (const button of document.querySelectorAll('[data-open]')) {
     button.closest('dialog')?.close()
     const target = button.dataset.open
     if (target === 'history') renderHistory()
+    if (target === 'diagnostics') updateDiagnostics(current, true)
     $('#' + target).showModal()
-    if (target === 'diagnostics') updateDiagnostics(current)
   }
 }
 $('#player').onclose = () => player.pause()
@@ -390,15 +390,15 @@ function updateLive(session, { flashes, tones, matched, flashTimes, toneTimes, e
     : 'Play the clip and keep the TV centered for three flashes.'
 }
 
-function updateDiagnostics(session) {
+function updateDiagnostics(session, opening = false) {
   const stats = session.monitor.diagnostics()
   const format = (value, unit = '', digits = 0) =>
     Number.isFinite(value) ? value.toFixed(digits) + unit : 'Unavailable'
   const fps = format(stats.fps, ' fps', 1)
   $('#frameSummary').textContent = stats.fps ? fps : 'Waiting for frames'
-  if (!$('#diagnostics').open) return
+  if (!opening && !$('#diagnostics').open) return
   $('#diagSize').textContent = preview.videoWidth ? preview.videoWidth + ' × ' + preview.videoHeight : 'Unavailable'
-  $('#diagRate').textContent = format(session.stream.getVideoTracks()[0].getSettings?.().frameRate, ' fps', 1)
+  $('#diagRate').textContent = format(trackSettings(session.stream.getVideoTracks()[0]).frameRate, ' fps', 1)
   $('#diagFps').textContent = fps
   $('#diagSource').textContent = stats.source ?? 'Unavailable'
   $('#diagDelay').textContent = format(stats.previewMs, ' ms', 1)
@@ -422,7 +422,7 @@ function startLive(session) {
   preview.requestVideoFrameCallback(() => {
     if (current === session) showSampleBox()
   })
-  liveCamera = stream.getVideoTracks()[0].getSettings?.()
+  liveCamera = trackSettings(stream.getVideoTracks()[0])
   session.monitor = monitor(preview, audio, stream, frequency.value,
     reading => updateLive(session, reading), signalGraph($('#signalGraph')), region, sensitivity, session.detections)
   const interrupted = () => {
