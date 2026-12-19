@@ -63,6 +63,7 @@ export class LiveSession {
     this.flashTimes = []
     this.toneTimes = []
     this.lastScan = this.lastFlash = this.lastTone = -Infinity
+    this.flashUntil = this.toneUntil = -Infinity
   }
 
   read(frames, tones, nowMs, flashSensitivity) {
@@ -79,8 +80,13 @@ export class LiveSession {
       while (times.length && times[0] < nowMs - bufferMs) times.shift()
       return added
     }
-    this.totals.flashes += append(this.flashTimes, detectFlashes(frames, flashSensitivity))
-    this.totals.tones += append(this.toneTimes, tones)
+    const newFlashes = append(this.flashTimes, detectFlashes(frames, flashSensitivity))
+    const newTones = append(this.toneTimes, tones)
+    this.totals.flashes += newFlashes
+    this.totals.tones += newTones
+    // Hold each badge briefly from confirmation, not from the earlier onset.
+    if (newFlashes) this.flashUntil = nowMs + 500
+    if (newTones) this.toneUntil = nowMs + 500
     this.lastScan = nowMs
 
     const match = matchPulses(this.flashTimes.slice(-5), this.toneTimes)
@@ -92,6 +98,8 @@ export class LiveSession {
     }
     return {
       ...this.totals,
+      flashActive: nowMs < this.flashUntil,
+      toneActive: nowMs < this.toneUntil,
       flashTimes: this.flashTimes,
       toneTimes: this.toneTimes,
       estimate: match && nowMs - match.lastMs < 3200 ? match : null

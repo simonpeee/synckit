@@ -87,9 +87,11 @@ h1 { font-size: clamp(34px, 5vw, 44px); line-height: 1.12; font-weight: 700; let
 #sensitivityDialog .dimension { display: grid; grid-template-columns: 44px 1fr 45px }
 #toneSensitivity { accent-color: #008279 }
 #tuningCounts { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums }
-#livePanel {
+#capture {
   --flash: #6646e9;
   --sound: #008279;
+}
+#livePanel {
   margin-top: 14px; padding: 9px 18px 16px; border-radius: 18px; border: 1px solid var(--border); background: white;
 }
 .traceKey, .traceKey span { display: flex; align-items: center }
@@ -212,6 +214,23 @@ main:has([data-state="live"]) > :is(h1, .intro) { display: none }
   font-weight: 500;
 }
 .status { left: var(--inset) }
+.indicators {
+  display: none; position: absolute; top: var(--inset); left: 50%; transform: translateX(-50%);
+  gap: 5px; pointer-events: none;
+}
+[data-state="live"] .indicators { display: flex }
+.indicators span {
+  visibility: hidden; display: flex; align-items: center; justify-content: center; gap: 4px;
+  background: var(--flash); border: 1px solid #ffffff80; border-radius: 20px;
+  box-shadow: 0 1px 5px #0003; width: 73px; height: 32px; font-size: 13px; font-weight: 650;
+}
+#toneIndicator { background: var(--sound) }
+.indicators svg { width: 15px; height: 15px }
+.indicators .active { visibility: visible }
+@media (max-width: 650px), (orientation: landscape) and (max-height: 520px) {
+  .indicators span { width: 62px; height: 25px; gap: 2px; font-size: 12px }
+  .indicators svg { width: 13px; height: 13px }
+}
 .status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #c2bbdd }
 [data-state="recording"] .status::before { background: #ff4b63; box-shadow: 0 0 7px #ff4455aa }
 time { right: var(--inset); font: 500 14px ui-monospace, "SFMono-Regular", Consolas, monospace; letter-spacing: .04em }

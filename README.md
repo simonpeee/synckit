@@ -40,6 +40,8 @@ Open the app over HTTPS on your phone and tap **Live** then **Start live**. Allo
 
 You can switch tone frequencies during Live. The graph and delay estimate start fresh for the new frequency. Session counts continue until you tap **Reset**.
 
+The preview shows a purple **Flash** or teal **Tone** badge for about half a second after each detection. They appear independently. Use the graph dots to compare onset times, since the badges appear after confirmation.
+
 Live requests a 16:9 camera feed. The preview fills the viewfinder, cropping around your detection area if the phone supplies a portrait feed. Tap **Fit frame** to see the entire image or **Fill view** to zoom back in. Switching views leaves the selected measurement area unchanged. Rotate the phone to landscape to see the preview and graph side by side.
 
 **Cancel** releases the camera and microphone. Starting Live again on the same page keeps your Fit or Fill choice and requests the previous camera and frame size. If the camera is unavailable, the browser can select another rear camera.

@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f7f7fb">
   <title>SyncKit — A/V sync test</title>
-  <link rel="stylesheet" href="src/style.css?v=3">
-  <script type="module" src="src/app.mjs?v=3"></script>
+  <link rel="stylesheet" href="src/style.css?v=4">
+  <script type="module" src="src/app.mjs?v=4"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -69,6 +69,10 @@
         <div id="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
         <div class="status" role="status"><span id="status">Standby</span></div>
         <time id="time">00:00</time>
+        <div class="indicators" aria-hidden="true">
+          <span id="flashIndicator"><svg viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></svg>Flash</span>
+          <span id="toneIndicator"><svg><use href="#wave"/></svg>Tone</span>
+        </div>
         <div class="meter" aria-hidden="true"></div>
         <div id="busy" hidden>
           <span class="spinner"></span>

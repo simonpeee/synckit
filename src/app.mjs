@@ -1,5 +1,5 @@
 import { analyze, defaultRegion, fitRegion } from './analyze.mjs'
-import { LiveSession, monitor, openCapture, previewLayout, signalGraph, trackSettings } from './live.mjs?v=3'
+import { LiveSession, monitor, openCapture, previewLayout, signalGraph, trackSettings } from './live.mjs?v=4'
 
 const $ = selector => document.querySelector(selector)
 const preview = $('#preview')
@@ -383,7 +383,10 @@ function meter(session) {
   }
 }
 
-function updateLive(session, { flashes, tones, matched, flashTimes, toneTimes, estimate, micDb = -80, silent }) {
+function updateLive(session, readingData) {
+  const { flashes, tones, matched, flashTimes, toneTimes, estimate, micDb = -80, silent } = readingData
+  $('#flashIndicator').classList.toggle('active', readingData.flashActive)
+  $('#toneIndicator').classList.toggle('active', readingData.toneActive)
   // A restarted stream can settle on new dimensions after the first frame
   // without firing a video resize event.
   if (preview.videoWidth !== previewWidth || preview.videoHeight !== previewHeight) showSampleBox()

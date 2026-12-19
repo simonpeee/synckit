@@ -58,6 +58,24 @@ test('live readings start with one pair, update, and expire after signal loss', 
   assert.equal(new LiveSession().read(video(), [], 9500).estimate, null)
 })
 
+test('preview badges light independently for new confirmations and clear on reset', () => {
+  const session = new LiveSession()
+  const frames = video().slice(0, 40)
+  const flash = session.read(frames, [], 1350)
+  assert.equal(flash.flashActive, true)
+  assert.equal(flash.toneActive, false)
+  const both = session.read(frames, [1250], 1550)
+  assert.equal(both.flashActive, true)
+  assert.equal(both.toneActive, true)
+  const tone = session.read(frames, [1250], 1900)
+  assert.equal(tone.flashActive, false)
+  assert.equal(tone.toneActive, true)
+  assert.equal(session.read(frames, [1250], 2100).toneActive, false)
+  assert.equal(session.read([], [2200], 2450).toneActive, true)
+  session.reset()
+  assert.equal(session.read([], [], 0).toneActive, false)
+})
+
 test('live markers use the actual audio and video onset timestamps', () => {
   const early = pulses.map(t => t - 85)
   const session = new LiveSession()
