@@ -99,6 +99,10 @@
         <p id="signals"></p>
         <p id="liveHint"></p>
         <button id="retryMic" hidden>Restart microphone</button>
+        <button id="showDiagnostics" data-open="diagnostics" aria-haspopup="dialog">
+          Diagnostics <span id="frameSummary"></span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        </button>
       </div>
       <div class="actions">
         <button class="primary" id="start"><svg><use href="#record"/></svg>Start recording</button>
@@ -126,6 +130,29 @@
     </section>
     <footer><svg><use href="#lock"/></svg>Recordings stay on this device</footer>
   </main>
+
+  <dialog id="diagnostics" aria-labelledby="diagnostics-heading">
+    <h2 id="diagnostics-heading">Live diagnostics</h2>
+    <h3>Video</h3>
+    <dl>
+      <dt>Resolution</dt><dd id="diagSize"></dd>
+      <dt>Track frame rate</dt><dd id="diagRate"></dd>
+      <dt>Observed rate</dt><dd id="diagFps"></dd>
+      <dt>Video timestamp</dt><dd id="diagSource"></dd>
+      <dt>Capture to preview</dt><dd id="diagDelay"></dd>
+      <dt>Frame jitter</dt><dd id="diagJitter"></dd>
+      <dt>Missed by app</dt><dd id="diagMissed"></dd>
+      <dt>Browser drops</dt><dd id="diagDropped"></dd>
+    </dl>
+    <p class="fine" id="diagNote"></p>
+    <h3>Audio</h3>
+    <dl>
+      <dt>Audio clock</dt><dd id="diagClock"></dd>
+      <dt>Sample rate</dt><dd id="diagSample"></dd>
+      <dt>Reported mic latency</dt><dd id="diagMic"></dd>
+    </dl>
+    <p class="fine">Mic latency is a browser estimate. Live uses the audio processing clock. These figures don’t adjust your sync result.</p>
+  </dialog>
 
   <dialog id="sensitivityDialog" aria-labelledby="sensitivity-heading">
     <h2 id="sensitivity-heading">Sensitivity</h2>

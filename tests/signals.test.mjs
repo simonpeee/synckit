@@ -1,8 +1,34 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { detectTones, toneMeter } from '../src/detector.mjs'
-import { micLevel, openCapture, previewLayout, toneDb } from '../src/live.mjs'
+import { FrameTiming, micLevel, openCapture, previewLayout, toneDb } from '../src/live.mjs'
 import { fitRegion, defaultRegion, lightSampler } from '../src/analyze.mjs'
+
+test('Live diagnostics use capture timestamps for cadence and measure preview delay separately', () => {
+  const timing = new FrameTiming()
+  for (const [captureTime, presentedFrames] of [[0, 10], [15, 11], [40, 14]]) {
+    assert.equal(timing.record(captureTime + 45, {
+      captureTime, presentationTime: captureTime + 30, presentedFrames
+    }), captureTime)
+  }
+  assert.deepEqual(timing.read(100), {
+    source: 'captureTime', fps: 50, jitterMs: 5, previewMs: 30, missed: 2
+  })
+  const stale = timing.read(2100)
+  assert.equal(stale.fps, undefined)
+  assert.equal(stale.previewMs, undefined)
+  assert.equal(stale.missed, 2)
+})
+
+test('missing camera metadata uses the active fallback without inventing latency or losses', () => {
+  const timing = new FrameTiming()
+  assert.equal(timing.record(25, { captureTime: null, presentationTime: 20 }), 20)
+  assert.deepEqual(timing.read(26), { source: 'presentationTime', missed: null })
+  assert.equal(timing.record(50, {}), 50)
+  assert.deepEqual(timing.read(51), { source: 'callback', missed: null })
+  timing.record(70, { captureTime: 60, presentationTime: 60 })
+  assert.equal(timing.read(71).previewMs, 0)
+})
 
 test('reopening Live prefers the previous camera and sensor format even for a portrait preview', async () => {
   const requests = []

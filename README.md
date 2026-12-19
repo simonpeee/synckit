@@ -46,6 +46,14 @@ Flash, tone and match totals accumulate throughout the session until you tap **R
 
 The live graph shows the last four seconds, with the newest samples on the right. Purple uses the left axis for brightness in the selected flash area (0–100%). Teal uses the right axis for microphone level (−80 to 0 dBFS, relative to digital full scale). The mic line responds to all sound. The numeric readout holds the highest short-window level for half a second. Dots mark detected flashes and matching tones. A teal dot to the right of its purple partner means audio arrived late. **Reset** clears both traces.
 
+#### Live diagnostics
+
+Tap **Diagnostics** below the graph while measuring. **Video timestamp** shows whether Live uses camera capture time, preview submission time or callback time. **Unavailable** means the browser supplied insufficient data.
+
+- **Observed rate** measures frames sampled by the app. Compare it with the camera track rate. **Frame jitter** is the standard deviation of frame intervals. Both use the last two seconds, as does the average **Capture to preview** delay.
+- **Missed by app** counts gaps in the browser’s presented frame sequence. **Browser drops** counts frames the player reports dropping. These counters restart on **Reset** or when the camera reopens.
+- **Audio clock** shows which Web Audio timing source is active. Reported mic latency is an estimate from the input track. Diagnostics do not change the measured A/V offset.
+
 If the line moves without tone markers, check that the frequency matches the clip or try **Any**. If the browser supplies only silence, SyncKit tries a second microphone reader. If **No mic signal** appears, check microphone permissions and the active input, then tap **Restart microphone**. This retries with the device's default audio processing and keeps the session totals. Confirm precise offsets with Video because browser audio buffering can vary.
 
 ### Video

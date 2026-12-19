@@ -105,6 +105,54 @@ export function micLevel(samples, start, size) {
   return Math.sqrt(energy / size)
 }
 
+// Use the same timestamp for the detector and diagnostics. Keep only the last
+// two seconds of timing data, independent of the signal analysis buffers.
+export class FrameTiming {
+  samples = []
+  missed = null
+  presented = null
+
+  record(now, metadata) {
+    const { captureTime, presentationTime, presentedFrames } = metadata
+    const source = Number.isFinite(captureTime) ? 'captureTime'
+      : Number.isFinite(presentationTime) ? 'presentationTime' : 'callback'
+    const stamp = source === 'callback' ? now : metadata[source]
+    const delay = source === 'captureTime' && Number.isFinite(presentationTime)
+      ? presentationTime - captureTime : null
+    const previous = this.samples.at(-1)
+    if (previous && (previous.source !== source || stamp <= previous.stamp)) this.samples.length = 0
+    if (Number.isFinite(presentedFrames)) {
+      this.missed ??= 0
+      if (this.presented !== null) this.missed += Math.max(0, presentedFrames - this.presented - 1)
+      this.presented = presentedFrames
+    }
+    this.samples.push({ now, source, stamp, delay })
+    this.trim(now)
+    return stamp
+  }
+
+  trim(now) {
+    while (this.samples.length && this.samples[0].now < now - 2000) this.samples.shift()
+  }
+
+  read(now) {
+    this.trim(now)
+    const frames = this.samples
+    const stats = { source: frames.at(-1)?.source, missed: this.missed }
+    const delays = frames.filter(frame => Number.isFinite(frame.delay) && frame.delay >= 0)
+    if (delays.length) stats.previewMs = delays.reduce((sum, frame) => sum + frame.delay, 0) / delays.length
+    if (frames.length < 2) return stats
+    const interval = (frames.at(-1).stamp - frames[0].stamp) / (frames.length - 1)
+    stats.fps = 1000 / interval
+    let variance = 0
+    for (let i = 1; i < frames.length; i++) {
+      variance += (frames[i].stamp - frames[i - 1].stamp - interval) ** 2
+    }
+    if (frames.length > 2) stats.jitterMs = Math.sqrt(variance / (frames.length - 1))
+    return stats
+  }
+}
+
 export function monitor(video, audio, stream, frequency, update, draw, region, sensitivity = {}, session = new LiveSession()) {
   const [mic] = stream.getAudioTracks()
   if (!mic || mic.readyState === 'ended') throw Error('No microphone track')
@@ -133,11 +181,13 @@ export function monitor(video, audio, stream, frequency, update, draw, region, s
   let lastPacket = -Infinity
   let lastSignal = performance.now()
   let peak = 0
+  let timing = new FrameTiming()
+  let baseline = video.getVideoPlaybackQuality?.()
 
   function captureFrame(now, metadata) {
     // Put frame timestamps on the same clock as the microphone samples.
     // Camera capture time is optional. Preview presentation is the fallback.
-    const stamp = metadata.captureTime ?? metadata.presentationTime ?? now
+    const stamp = timing.record(now, metadata)
     const timeMs = audio.currentTime * 1000 + stamp - performance.now()
     frames.push({ timeMs, light: sampleLight() })
     while (frames.length && frames[0].timeMs < timeMs - bufferMs) frames.shift()
@@ -146,7 +196,11 @@ export function monitor(video, audio, stream, frequency, update, draw, region, s
   callback = video.requestVideoFrameCallback(captureFrame)
 
   function clearWindow(resetTotals = false) {
-    if (resetTotals) session.reset()
+    if (resetTotals) {
+      timing = new FrameTiming()
+      baseline = video.getVideoPlaybackQuality?.()
+      session.reset()
+    }
     else session.clearWindow()
     levels.length = micLevels.length = frames.length = 0
     cursor = Math.round(audio.currentTime * rate)
@@ -230,6 +284,19 @@ export function monitor(video, audio, stream, frequency, update, draw, region, s
   return {
     clearWindow,
     reset: () => clearWindow(true),
+    diagnostics() {
+      const now = performance.now()
+      const quality = video.getVideoPlaybackQuality?.()
+      const latency = mic.getSettings?.().latency
+      return {
+        ...timing.read(now),
+        dropped: quality && baseline && quality.totalVideoFrames > baseline.totalVideoFrames
+          ? Math.max(0, quality.droppedVideoFrames - baseline.droppedVideoFrames) : null,
+        micMs: Number.isFinite(latency) ? latency * 1000 : null,
+        audioClock: now - lastPacket > 100 ? 'AudioContext.currentTime' : 'AudioWorklet.currentFrame',
+        rate
+      }
+    },
     stop() {
       stopped = true
       clearInterval(timer)

@@ -110,6 +110,20 @@ main:has([data-state="live"]) > :is(h1, .intro) { display: none }
 #signals, #liveHint { line-height: 1.45; font-size: 14px }
 #signals { font-variant-numeric: tabular-nums; font-weight: 600; margin: 3px 0 }
 #liveHint { color: var(--muted) }
+#showDiagnostics {
+  width: 100%; min-height: 44px; margin: 7px 0 -10px; border-top: 1px solid var(--border);
+  color: var(--purple); font-size: 14px; gap: 4px;
+}
+#frameSummary { margin-left: auto; font-size: 13px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums }
+#showDiagnostics svg { width: 16px }
+#diagnostics h3 { color: var(--purple); font-size: 16px }
+#diagnostics h3:last-of-type { color: #008279 }
+#diagnostics dl {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 8px;
+  border-block: 1px solid var(--border); padding: 12px 0; margin: 8px 0; font-size: 14px;
+}
+#diagnostics dt { color: var(--muted) }
+#diagnostics dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere }
 [data-state="live"] .status::before { background: #6df1bf; box-shadow: 0 0 7px #51ffa4aa }
 .viewer {
   position: relative;

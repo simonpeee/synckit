@@ -116,6 +116,7 @@ for (const button of document.querySelectorAll('[data-open]')) {
     const target = button.dataset.open
     if (target === 'history') renderHistory()
     $('#' + target).showModal()
+    if (target === 'diagnostics') updateDiagnostics(current)
   }
 }
 $('#player').onclose = () => player.pause()
@@ -330,6 +331,7 @@ function stopStream(stream) {
 }
 
 function release(session) {
+  $('#diagnostics').close()
   clearInterval(session.timer)
   clearTimeout(session.limit)
   session.monitor?.stop()
@@ -388,6 +390,30 @@ function updateLive(session, { flashes, tones, matched, flashTimes, toneTimes, e
     : 'Play the clip and keep the TV centered for three flashes.'
 }
 
+function updateDiagnostics(session) {
+  const stats = session.monitor.diagnostics()
+  const format = (value, unit = '', digits = 0) =>
+    Number.isFinite(value) ? value.toFixed(digits) + unit : 'Unavailable'
+  const fps = format(stats.fps, ' fps', 1)
+  $('#frameSummary').textContent = stats.fps ? fps : 'Waiting for frames'
+  if (!$('#diagnostics').open) return
+  $('#diagSize').textContent = preview.videoWidth ? preview.videoWidth + ' × ' + preview.videoHeight : 'Unavailable'
+  $('#diagRate').textContent = format(session.stream.getVideoTracks()[0].getSettings?.().frameRate, ' fps', 1)
+  $('#diagFps').textContent = fps
+  $('#diagSource').textContent = stats.source ?? 'Unavailable'
+  $('#diagDelay').textContent = format(stats.previewMs, ' ms', 1)
+  $('#diagJitter').textContent = format(stats.jitterMs, ' ms', 1)
+  $('#diagMissed').textContent = format(stats.missed)
+  $('#diagDropped').textContent = format(stats.dropped)
+  $('#diagNote').textContent = !stats.source ? 'Waiting for camera frames.'
+    : stats.source === 'captureTime' ? 'Using camera capture timestamps. Rate, preview delay and jitter cover the last two seconds.'
+    : 'Capture time unavailable. Live uses ' + (stats.source === 'callback' ? 'callback' : 'preview') +
+      ' timing, which can include camera buffering.'
+  $('#diagClock').textContent = stats.audioClock
+  $('#diagSample').textContent = format(stats.rate, ' Hz')
+  $('#diagMic').textContent = format(stats.micMs, ' ms', 1)
+}
+
 function startLive(session) {
   const { audio, stream } = session
   state('live')
@@ -439,7 +465,11 @@ async function record(live = false, previousDetections) {
     }, live ? 250 : 60)
     if (live) {
       if (session.audio.state !== 'running') await session.audio.resume()
-      if (!session.signal.aborted) startLive(session)
+      if (!session.signal.aborted) {
+        startLive(session)
+        update = () => updateDiagnostics(session)
+        update()
+      }
       return
     }
     const chunks = []
