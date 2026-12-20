@@ -200,7 +200,16 @@ main:has([data-state="live"]) > .intro { display: none }
   background: linear-gradient(#52496955 1px, transparent 1px), linear-gradient(90deg, #52496955 1px, transparent 1px), #27223c;
   background-size: 10% 10%; user-select: none; -webkit-user-select: none;
 }
-#areaImage { display: block; width: auto; max-width: 100%; max-height: 37vh; max-height: 37svh; pointer-events: none }
+#areaImage, #areaVideo { display: block; width: auto; max-width: 100%; max-height: 37vh; max-height: 37svh; pointer-events: none }
+#areaDialog:has(#areaVideo:not([hidden])) #areaHelp { margin: 6px 0 }
+#areaDialog:has(#areaVideo:not([hidden])) #areaSurface { margin-top: 8px }
+#areaVideo { max-height: clamp(160px, 90dvh - 484px, 37svh) }
+#clipControls { display: flex; align-items: center; gap: 8px; margin: 5px 0 0 -8px }
+#playClip { width: 44px; height: 44px; color: var(--purple) }
+#playClip:not(.playing) svg:last-child, #playClip.playing svg:first-child { display: none }
+#clipPosition { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--purple) }
+#clipTime { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--muted) }
+#applyArea:disabled { opacity: .55 }
 #previewCrop {
   position: absolute; pointer-events: none; border: 2px solid #40ffdd;
   box-shadow: 0 0 0 1px #003331, inset 0 0 0 1px #003331, 0 0 0 1000px #06061e80;

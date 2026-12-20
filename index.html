@@ -18,8 +18,8 @@
     applyAppearance()
     systemDark.addEventListener('change', applyAppearance)
   </script>
-  <link rel="stylesheet" href="src/style.css?v=0.28">
-  <script type="module" src="src/app.mjs?v=0.29"></script>
+  <link rel="stylesheet" href="src/style.css?v=0.30">
+  <script type="module" src="src/app.mjs?v=0.30"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -41,7 +41,7 @@
 
   <header>
     <div class="bar">
-      <h1 class="brand"><svg><use href="#logo"/></svg><span>Syncit <small class="version">v0.29</small></span></h1>
+      <h1 class="brand"><svg><use href="#logo"/></svg><span>Syncit <small class="version">v0.30</small></span></h1>
       <nav aria-label="Tools">
         <label class="appearance" title="Appearance">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 0 0 18Z"/></svg>
@@ -239,8 +239,17 @@
     <p class="fine" id="areaHelp"></p>
     <div id="areaSurface" tabindex="0" role="group" aria-label="Move the selected box with the arrow keys" aria-describedby="areaHelp">
       <canvas id="areaImage" width="640" height="360"></canvas>
+      <video id="areaVideo" playsinline muted preload="auto" disablepictureinpicture hidden></video>
       <div id="previewCrop"></div>
       <div id="selection"></div>
+    </div>
+    <div id="clipControls" hidden>
+      <button id="playClip" aria-label="Play preview">
+        <svg viewBox="0 0 24 24"><use href="#play"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg>
+      </button>
+      <input type="range" id="clipPosition" min="0" max="1" step="0.001" value="0" aria-label="Video position">
+      <span id="clipTime"></span>
     </div>
     <div id="detectionTools">
       <div class="areaTools">
@@ -267,7 +276,7 @@
       <li><strong>Calibrate Live first.</strong>Clear the Calibration offset, set the tone to Any and choose 6 or 10 matches under Auto stop. Frame the point of contact in Detection Area. Tap Start live, then repeatedly snap a clapperboard shut or tap a light-coloured object on a dark surface until capture stops.</li>
       <li><strong>Save the summary average.</strong>Under Calibration offset, enter the Average in milliseconds without the sign. Choose Late for a positive value or Early for a negative value, then tap Save offset.</li>
       <li><strong>Play a test video on your TV.</strong>Choose a video with repeating flashes and tones from the YouTube playlist. Match the tone frequency in Syncit or choose Any if you’re unsure.</li>
-      <li><strong>Measure from your seat.</strong>Use Detection Area to frame the flashing part of the TV. Video lets you record or import from Photos. In Live, the mic line shows all sound and dots mark selected tones. Stop live to save after three matches.</li>
+      <li><strong>Measure from your seat.</strong>In Video, record or import a clip, scrub to a flash and fit the purple box over it. Tap Start analysis to measure the whole clip. In Live, use Detection Area to frame the flash and stop after at least three matches.</li>
       <li><strong>Adjust and check again.</strong>Follow the suggested change on your receiver or TV, then repeat the test with the same input and sound mode. Aim for 0 ms. If you can’t get an exact match, choose the setting that leaves audio slightly late rather than early.</li>
     </ol>
     <p>Allow camera and microphone access for Live. Preview latency can affect the estimate. Confirm with Video and keep the expected offset within ±650 ms.</p>

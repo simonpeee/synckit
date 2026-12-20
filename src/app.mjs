@@ -385,7 +385,12 @@ function setupAreaEditor() {
   const image = $('#areaImage')
   const zoom = $('#previewZoom')
   const inputs = { width: $('#areaWidth'), height: $('#areaHeight') }
-  let draft, drag, resumeFile, focus, crop, editingPreview, sourceWidth, sourceHeight
+  const clip = $('#areaVideo')
+  const position = $('#clipPosition')
+  const play = $('#playClip')
+  const apply = $('#applyArea')
+  let draft, drag, focus, crop, editingPreview, sourceWidth, sourceHeight
+  let reviewFile, clipUrl, findingEnd
 
   function selectBox(isPreview) {
     editingPreview = isPreview
@@ -477,8 +482,105 @@ function setupAreaEditor() {
     width: defaultRegion.width * crop.width, height: defaultRegion.height * crop.height
   })
   $('#fullArea').onclick = () => positionDetection(crop)
+  function openEditor() {
+    focus = previewFocus
+    selectBox(false)
+    areaDialog.returnValue = ''
+    areaDialog.showModal()
+    areaDialog.scrollTop = 0
+    render(region)
+  }
+  function updateClipTime() {
+    const elapsed = position.valueAsNumber.toFixed(3)
+    $('#clipTime').textContent = elapsed + ' / ' + Number(position.max).toFixed(2) + ' s'
+    position.setAttribute('aria-valuetext', elapsed + ' seconds')
+  }
+  function updateDuration() {
+    if (!reviewFile || !Number.isFinite(clip.duration) || clip.duration <= 0) return
+    if (clip.duration > 30.1) {
+      areaDialog.close()
+      error('Trim the video to 30 seconds or less.')
+      return
+    }
+    position.max = clip.duration
+    position.disabled = false
+    updateClipTime()
+  }
+  clip.ondurationchange = updateDuration
+  clip.onloadedmetadata = () => {
+    if (!reviewFile || !areaDialog.open) return
+    sourceWidth = clip.videoWidth
+    sourceHeight = clip.videoHeight
+    if (!sourceWidth || !sourceHeight) return clip.onerror()
+    render(region)
+    play.disabled = apply.disabled = false
+    $('#areaNote').textContent = 'Scrub to a flash. The whole clip is analyzed.'
+    // MediaRecorder WebM files may omit duration until a seek reaches the end.
+    findingEnd = clip.duration === Infinity
+    if (findingEnd) clip.currentTime = 1e9
+    else updateDuration()
+  }
+  clip.onseeked = () => {
+    if (!findingEnd) return
+    findingEnd = false
+    updateDuration()
+    clip.currentTime = 0
+  }
+  clip.onerror = () => {
+    if (!reviewFile || !areaDialog.open) return
+    areaDialog.close()
+    error('Cannot preview this video. Try an H.264 MP4 with sound.')
+  }
+  clip.ontimeupdate = () => {
+    if (position.disabled || findingEnd || clip.seeking) return
+    position.value = clip.currentTime
+    updateClipTime()
+  }
+  position.oninput = () => {
+    clip.pause()
+    clip.currentTime = position.valueAsNumber
+    updateClipTime()
+  }
+  play.onclick = () => {
+    if (!clip.paused) clip.pause()
+    else clip.play().catch(() => {
+      if (reviewFile && clip.paused) $('#areaNote').textContent = 'Drag the slider to preview a frame.'
+    })
+  }
+  clip.onplay = clip.onpause = () => {
+    play.classList.toggle('playing', !clip.paused)
+    play.setAttribute('aria-label', clip.paused ? 'Play preview' : 'Pause preview')
+  }
+  function review(file) {
+    if (areaDialog.open) {
+      areaDialog.addEventListener('close', () => {
+        if (!document.hidden) review(file)
+      }, { once: true })
+      return
+    }
+    state('idle')
+    if (!file.size || file.size > 120 * 1024 * 1024) return error('Choose a nonempty video up to 120 MB and 30 seconds long.')
+    reviewFile = file
+    sourceWidth = 640
+    sourceHeight = 360
+    image.hidden = true
+    clip.hidden = $('#clipControls').hidden = false
+    position.value = 0
+    position.disabled = play.disabled = apply.disabled = true
+    $('#clipTime').textContent = ''
+    $('#areaNote').textContent = 'Loading preview…'
+    apply.textContent = 'Start analysis'
+    openEditor()
+    clipUrl = URL.createObjectURL(file)
+    clip.src = clipUrl + '#t=0.001'
+  }
   $('#editArea').onclick = () => {
-    const source = current?.file ? $('#scan') : preview
+    if (current?.file) {
+      const file = current.file
+      current.abort()
+      return review(file)
+    }
+    const source = preview
     const ready = source.readyState >= 2 && source.videoWidth
     sourceWidth = ready ? source.videoWidth : 640
     sourceHeight = ready ? source.videoHeight : 360
@@ -486,18 +588,10 @@ function setupAreaEditor() {
     image.width = ready ? Math.round(source.videoWidth * scale) : 640
     image.height = ready ? Math.round(source.videoHeight * scale) : 360
     if (ready) image.getContext('2d').drawImage(source, 0, 0, image.width, image.height)
-    if (current?.file) {
-      resumeFile = current.file
-      current.abort()
-    }
-    $('#areaNote').textContent = resumeFile ? 'Analysis restarts from the beginning when you close this panel.'
-      : current?.monitor ? 'Only detection changes restart the estimate. Counts are preserved.'
+    $('#areaNote').textContent = current?.monitor ? 'Only detection changes restart the estimate. Counts are preserved.'
       : current?.recorder ? 'Recording continues while you adjust the area.'
       : 'Saved for Live and Video. Open this panel during capture or analysis to position the box on a video frame.'
-    focus = previewFocus
-    selectBox(false)
-    areaDialog.showModal()
-    render(region)
+    openEditor()
   }
   $('#applyArea').onclick = () => {
     const changed = Object.keys(region).some(key => region[key] !== draft[key])
@@ -511,19 +605,26 @@ function setupAreaEditor() {
     try { localStorage.setItem('synckit-flash-area', JSON.stringify(region)) } catch {}
     showSampleBox()
     if (changed) current?.monitor?.clearWindow()
-    areaDialog.close()
+    areaDialog.close('apply')
   }
   areaDialog.onclose = () => {
     image.width = 0
-    if (resumeFile) {
-      const file = resumeFile
-      resumeFile = null
-      if (!document.hidden) processVideo(file)
-      else state('idle')
-    }
+    if (!reviewFile) return
+    const file = reviewFile
+    reviewFile = null
+    findingEnd = false
+    clip.pause()
+    clip.removeAttribute('src')
+    clip.load()
+    URL.revokeObjectURL(clipUrl)
+    clip.hidden = $('#clipControls').hidden = true
+    image.hidden = apply.disabled = false
+    apply.textContent = 'Apply changes'
+    if (areaDialog.returnValue === 'apply' && !document.hidden) processVideo(file)
   }
+  return review
 }
-setupAreaEditor()
+const reviewVideo = setupAreaEditor()
 
 $('#videoMode').onclick = () => setMode(false)
 $('#liveMode').onclick = () => setMode(true)
@@ -535,12 +636,6 @@ function error(message, camera = false) {
 }
 
 async function processVideo(file) {
-  if (areaDialog.open) {
-    areaDialog.addEventListener('close', () => {
-      if (!document.hidden) processVideo(file)
-    }, { once: true })
-    return
-  }
   const session = current = new AbortController()
   session.file = file
   state('analyzing')
@@ -731,7 +826,8 @@ async function record(live = false, previousDetections) {
     recorder.onstop = () => {
       if (session.signal.aborted) return
       release(session)
-      processVideo(new Blob(chunks, { type: chunks[0]?.type || recorder.mimeType }))
+      current = null
+      reviewVideo(new Blob(chunks, { type: chunks[0]?.type || recorder.mimeType }))
     }
     try { update = meter(session) } catch { /* Meter is optional. */ }
     recorder.start()
@@ -778,7 +874,7 @@ for (const input of [$('#file'), $('#camera')]) {
   input.onchange = () => {
     const file = input.files[0]
     input.value = ''
-    if (file) processVideo(file)
+    if (file) reviewVideo(file)
   }
 }
 window.addEventListener('pagehide', () => {

@@ -39,7 +39,7 @@ Tap **Detection Area** and drag the purple box over the flash inside the teal pr
 
 Select **16:9 Preview** to drag the teal frame. Zoom in for more room to pan. The purple box moves or shrinks as needed to stay inside the preview. **Center** keeps the zoom and recenters the preview. **Follow detection** frames the current detection area. Preview adjustments leave recorded footage unchanged.
 
-The standby, Live and recording viewers use a 16:9 frame. **Detection Area** is available during Live, recording and import analysis. Its editor shows a snapshot of the full source frame and saves the selection on this device. Applying an area in Live restarts the delay estimate and keeps the session totals. Recording continues while editing. Opening the editor during file analysis restarts analysis from the beginning on close.
+The standby, Live and recording viewers use a 16:9 frame. During Live and recording, **Detection Area** shows a snapshot of the full source frame. Applying an area in Live restarts the delay estimate and keeps the session totals. Recording continues while editing.
 
 ### Calibration offset
 
@@ -90,6 +90,8 @@ If the line moves without tone markers, check that the frequency matches the cli
 ### Video
 
 Tap **Start recording** and capture at least three flashes. Stop manually or wait 15 seconds. Keep the page visible during analysis. The frequency selection also applies to **Import video**.
+
+After recording or importing, **Detection Area** opens before analysis. Play the muted preview or drag the timeline to a flash. Drag the purple box over the flashing part of the screen and adjust its width and height. **Start analysis** saves the area and measures the entire clip from the beginning. Reopen **Detection Area** during analysis to revise the selection. Closing the preview without starting analysis discards the pending clip.
 
 For home theater measurements, use a recording of the actual screen and speakers. Imports are limited to 30 seconds and 120 MB.
 
