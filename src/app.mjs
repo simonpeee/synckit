@@ -592,14 +592,15 @@ function setupAreaEditor() {
   $('#fullArea').onclick = () => positionDetection(crop)
   function openEditor() {
     focus = previewFocus
+    $('#area-heading').textContent = imported ? 'Analysis settings' : 'Detection Area'
+    $('#detectionHeading').hidden = $('#videoHeading').hidden = !imported
     $('.areaModes').hidden = $('#previewCrop').hidden = imported
     $('#defaultArea').hidden = imported
     $('#clipInfo').hidden = $('#viewDetails').hidden = !imported
     $('#fullArea').textContent = imported ? 'Full frame' : 'Full preview'
     selectBox(false)
     areaDialog.returnValue = ''
-    areaDialog.showModal()
-    areaDialog.scrollTop = 0
+    openDialog(areaDialog)
     render(imported ? importRegion : region)
   }
   function updateClipTime() {
@@ -627,7 +628,7 @@ function setupAreaEditor() {
     if (imported && !$('#clipSize').textContent) $('#clipSize').textContent = sourceWidth + ' × ' + sourceHeight
     render(imported ? importRegion : region)
     play.disabled = apply.disabled = false
-    $('#areaNote').textContent = imported ? 'Syncit uses the video’s frame timestamps automatically.' : 'Scrub to a flash. The whole clip is analyzed.'
+    $('#areaNote').textContent = imported ? '' : 'Scrub to a flash. The whole clip is analyzed.'
     // MediaRecorder WebM files may omit duration until a seek reaches the end.
     findingEnd = clip.duration === Infinity
     if (findingEnd) clip.currentTime = 1e9

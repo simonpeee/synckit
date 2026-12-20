@@ -225,7 +225,10 @@ main:has([data-state="live"]) > .intro { display: none }
 #clipTime { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--muted) }
 #clipInfo { font-size: 15px; line-height: 1.5; font-variant-numeric: tabular-nums; padding: 10px 12px; border-radius: 12px; background: var(--track) }
 #clipFormat:not(:empty) + #clipSize:not(:empty)::before, #clipBitrate:not(:empty)::before { content: " · " }
-#videoDetails .dialogBody { padding-inline-end: 14px; margin-inline-end: -14px }
+#videoDetails .dialogBody, #areaDialog .dialogBody { padding-inline-end: 14px; margin-inline-end: -14px }
+#areaDialog h3 { font-size: 16px; color: var(--purple); margin: 0 0 8px }
+#areaDialog #videoHeading { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 14px }
+#areaNote:empty { display: none }
 #copyStatus { flex-shrink: 0; margin-top: 10px; min-height: 1.3em; font-size: 13px; color: var(--muted) }
 #copyStatus:empty { display: none }
 .detailsActions { display: flex; flex-shrink: 0; gap: 12px }
@@ -244,6 +247,11 @@ main:has([data-state="live"]) > .intro { display: none }
 #viewDetails svg { width: 16px }
 #fullArea { margin-left: auto }
 #importWarning, #conversionWarning { margin-top: 14px; padding: 10px 13px; background: var(--track); border-left: 3px solid var(--threshold); border-radius: 8px; font-size: 14px; line-height: 1.45; color: inherit }
+#conversionWarning { display: flex; gap: 10px; margin: 0 0 16px; border: 0 }
+#conversionWarning span:first-child {
+  flex: none; width: 20px; height: 20px; border: 2px solid; border-radius: 50%;
+  color: var(--threshold); font-weight: 700; text-align: center; line-height: 16px;
+}
 #clipSpeed { max-width: 68%; font: inherit; font-size: 16px; color: inherit; background: var(--track); border: 1px solid var(--border); border-radius: 10px; padding: 8px }
 #applyArea:disabled { opacity: .55 }
 #previewCrop {
