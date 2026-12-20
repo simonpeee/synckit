@@ -1,7 +1,7 @@
-import { detectTones, measure, median } from './detector.mjs'
-import { audioStart } from './timing.mjs'
-import { extractAudio, decodePackets } from './audio-track.mjs'
-import { videoTrack, decodeFrames } from './video-track.mjs'
+import { detectTones, measure, median } from './detector.mjs?v=0.54'
+import { audioStart } from './timing.mjs?v=0.54'
+import { extractAudio, decodePackets } from './audio-track.mjs?v=0.54'
+import { videoTrack, decodeFrames } from './video-track.mjs?v=0.54'
 
 // A 30-second recording can have an eight-times-longer presentation timeline.
 export const maxPlaybackSeconds = 240
@@ -11,7 +11,7 @@ export async function decodeTones(file, signal, frequency = 1000, sensitivity, m
   const bytes = buffer ?? await file.arrayBuffer()
   const { offsetMs, trackMs, missing } = audioStart(bytes)
   if (missing) throw Error('This video has no audio track. Enable the microphone and record again, or import the original video with sound.')
-  let context, audio, samples, rate
+  let context, audio, samples, rate, fallbackTrack
   let start = Number.isFinite(offsetMs) ? offsetMs : 0
   try {
     context = new OfflineAudioContext(1, 1, 48000)
@@ -31,7 +31,7 @@ export async function decodeTones(file, signal, frequency = 1000, sensitivity, m
         samples = await decodePackets(track, signal)
         rate = track.sampleRate
       }
-      start -= track.trimMs
+      fallbackTrack = track
     } catch (cause) {
       if (signal?.aborted) throw signal.reason
       console.warn('Audio decoding failed', original.name, cause.name)
@@ -41,6 +41,13 @@ export async function decodeTones(file, signal, frequency = 1000, sensitivity, m
   if (signal?.aborted) throw signal.reason
   samples ??= audio.getChannelData(0)
   rate ??= audio.sampleRate
+  if (fallbackTrack) {
+    // Web Audio can resample the M4A. Use the decoded rate for both boundaries.
+    const { trimMs, editDurationMs } = fallbackTrack
+    const first = Math.round(trimMs * rate / 1000)
+    const end = Math.round((trimMs + editDurationMs) * rate / 1000)
+    samples = samples.subarray(first, end)
+  }
   return clipTones(samples, rate, frequency, sensitivity, minimumDb, slowdown).map(ms => ms + start)
 }
 

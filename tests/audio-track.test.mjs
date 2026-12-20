@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { extractAudio } from '../src/audio-track.mjs'
-import { audioStart } from '../src/timing.mjs'
+import { audioStart, mp4Reader } from '../src/timing.mjs'
 import { decodeTones } from '../src/analyze.mjs'
 
 const reference = readFileSync(new URL('../assets/sync-test.mp4', import.meta.url))
@@ -46,6 +46,49 @@ test('reports a missing sound track separately from a decoding failure', async (
   assert.equal(audioStart(silent.buffer).missing, true)
   await assert.rejects(decodeTones(new Blob([silent])), /no audio track/)
 })
+
+for (const fallback of ['M4A', 'WebCodecs']) {
+  test(fallback + ' fallback detects only tones inside the audio edit at half speed', async t => {
+    const bytes = Uint8Array.from(reference).buffer
+    const view = new DataView(bytes)
+    const { track, box } = mp4Reader(view)
+    const edit = box(box(track, 'edts'), 'elst')
+    // Keep 3.95 seconds starting half a second into the AAC stream.
+    view.setUint32(edit.start + 8, 3950)
+    view.setInt32(edit.start + 12, 24000)
+    const rate = fallback === 'M4A' ? 24000 : 48000
+    const pcm = new Float32Array(rate * 5)
+    for (const ms of [-300, 1000, 3750, 4000]) {
+      const first = (ms + 500) * rate / 1000
+      for (let i = first; i < first + rate / 10; i++) pcm[i] = Math.sin(2 * Math.PI * 1000 * i / rate)
+    }
+    globalThis.OfflineAudioContext = class {
+      async decodeAudioData(data) {
+        if (fallback !== 'M4A' || data === bytes) throw Error('Unsupported container')
+        return { sampleRate: rate, getChannelData: () => pcm }
+      }
+    }
+    globalThis.EncodedAudioChunk = class {}
+    globalThis.AudioDecoder = class {
+      constructor({ output }) { this.output = output }
+      configure() {}
+      decode() {
+        if (this.done) return
+        this.done = true
+        this.output({ numberOfFrames: pcm.length, copyTo: dest => dest.set(pcm), close() {} })
+      }
+      flush() {}
+      close() {}
+    }
+    t.after(() => {
+      delete globalThis.OfflineAudioContext
+      delete globalThis.EncodedAudioChunk
+      delete globalThis.AudioDecoder
+    })
+    const tones = await decodeTones(new Blob([bytes]), undefined, 1000, 50, -50, bytes, 2)
+    assert.deepEqual(tones, [1000, 3750])
+  })
+}
 
 test('reads recorder fragments with explicit sample sizes and a delayed first packet', () => {
   const original = Uint8Array.from(reference)

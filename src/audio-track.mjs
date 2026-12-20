@@ -1,4 +1,4 @@
-import { mp4Reader } from './timing.mjs'
+import { mp4Reader } from './timing.mjs?v=0.54'
 
 const text = value => new TextEncoder().encode(value)
 
@@ -135,8 +135,8 @@ function readFragments(reader, append) {
 }
 
 // Make a self-contained M4A for decoders that reject a video container.
-// Copy AAC packets unchanged. Keep the original movie offset outside the M4A
-// so leading empty edits and AAC priming can be applied exactly once.
+// Keep the full AAC packets for decoding. Apply the edit to the resulting PCM
+// so both fallback decoders can trim within a packet.
 export function extractAudio(buffer) {
   const view = new DataView(buffer)
   const reader = mp4Reader(view)
@@ -166,14 +166,19 @@ export function extractAudio(buffer) {
   const duration = samples.length * ticks
   const movieDuration = Math.round(duration * movieScale / mediaScale)
   const edits = box(box(track, 'edts'), 'elst')
-  let trimMs = 0
+  let trimMs = 0, editDurationMs = Infinity
   if (edits) {
     const wide = view.getUint8(edits.start) === 1
+    const readDuration = wide ? u64 : u32
     for (let i = 0; i < u32(edits.start + 4); i++) {
-      const at = edits.start + 8 + i * (wide ? 20 : 12) + (wide ? 8 : 4)
-      if (at >= edits.end) break
-      if (view.getInt32(at) === -1) continue
-      trimMs = (wide ? u64(at) : u32(at)) * 1000 / mediaScale
+      const entry = edits.start + 8 + i * (wide ? 20 : 12)
+      if (entry + (wide ? 20 : 12) > edits.end) break
+      const at = entry + (wide ? 8 : 4)
+      const mediaTime = wide ? Number(view.getBigInt64(at)) : view.getInt32(at)
+      if (mediaTime === -1) continue // Leading silence is handled by audioStart.
+      trimMs = mediaTime * 1000 / mediaScale
+      const editTicks = readDuration(entry)
+      if (editTicks > 0) editDurationMs = editTicks * 1000 / movieScale
       break
     }
   }
@@ -202,7 +207,7 @@ export function extractAudio(buffer) {
   const moov = atom('moov', header(movie, 'mvhd', movieDuration), trak)
   return {
     bytes: join([brand, atom('mdat', ...samples), moov]).buffer,
-    trimMs, samples, sampleRate, config: aac.config
+    trimMs, editDurationMs, samples, sampleRate, config: aac.config
   }
 }
 

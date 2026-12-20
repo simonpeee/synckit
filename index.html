@@ -18,8 +18,8 @@
     applyAppearance()
     systemDark.addEventListener('change', applyAppearance)
   </script>
-  <link rel="stylesheet" href="src/style.css?v=0.52">
-  <script type="module" src="src/app.mjs?v=0.53"></script>
+  <link rel="stylesheet" href="src/style.css?v=0.54">
+  <script type="module" src="src/app.mjs?v=0.54"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -41,7 +41,7 @@
 
   <header>
     <div class="bar">
-      <h1 class="brand"><svg><use href="#logo"/></svg><span>Syncit <small class="version">v0.53</small></span></h1>
+      <h1 class="brand"><svg><use href="#logo"/></svg><span>Syncit <small class="version">v0.54</small></span></h1>
       <nav aria-label="Tools">
         <label class="appearance" title="Appearance">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 0 0 18Z"/></svg>
@@ -234,7 +234,7 @@
   <dialog class="scrollDialog" id="areaDialog" aria-labelledby="area-heading">
     <h2 id="area-heading">Detection Area</h2>
     <div class="dialogBody">
-      <p id="conversionWarning" role="alert" hidden><span aria-hidden="true">!</span><span>This may be a converted Slo-mo video. To preserve the original timing, close this preview and select <strong>Import video → Choose File</strong>.</span></p>
+      <p id="conversionWarning" role="alert" hidden><span aria-hidden="true">!</span><span>Possible Slo-mo conversion. Use <strong>Import video → Choose File</strong> for original timing.</span></p>
       <h3 id="detectionHeading" hidden>Detection</h3>
       <div class="areaModes" role="group" aria-label="Box to move">
         <button id="moveDetection" aria-pressed="true">Detection</button>

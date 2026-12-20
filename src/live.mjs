@@ -1,5 +1,5 @@
-import { lightSampler } from './analyze.mjs'
-import { detectFlashes, matchPulses, median, toneMeter, toneOnsets } from './detector.mjs'
+import { lightSampler } from './analyze.mjs?v=0.54'
+import { detectFlashes, matchPulses, median, toneMeter, toneOnsets } from './detector.mjs?v=0.54'
 
 export async function openCapture(devices, { live, camera, audio, signal }) {
   const video = {
@@ -323,7 +323,7 @@ export function monitor(video, audio, stream, frequency, update, draw, region, s
   function tryWorklet() {
     triedWorklet = true
     if (!audio.audioWorklet) return
-    audio.audioWorklet.addModule(new URL('./mic-worklet.mjs', import.meta.url)).then(() => {
+    audio.audioWorklet.addModule(new URL('./mic-worklet.mjs?v=0.54', import.meta.url)).then(() => {
       if (stopped) return
       const buffer = new Float32Array(4096)
       let end = 0

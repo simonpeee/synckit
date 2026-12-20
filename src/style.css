@@ -215,8 +215,8 @@ main:has([data-state="live"]) > .intro { display: none }
   background-size: 10% 10%; user-select: none; -webkit-user-select: none;
 }
 #areaImage, #areaVideo { display: block; width: auto; max-width: 100%; max-height: 37vh; max-height: 37svh; pointer-events: none }
-#areaDialog:has(#areaVideo:not([hidden])) #areaHelp { margin: 6px 0 }
-#areaDialog:has(#areaVideo:not([hidden])) #areaSurface { margin-top: 8px }
+#areaDialog:where(:has(#areaVideo:not([hidden]))) #areaHelp { margin: 6px 0 }
+#areaDialog:where(:has(#areaVideo:not([hidden]))) #areaSurface { margin-top: 8px }
 #areaVideo { max-height: clamp(160px, 90dvh - 528px, 37svh) }
 #clipControls { display: flex; align-items: center; gap: 8px; margin: 5px 0 0 -8px }
 #playClip { width: 44px; height: 44px; color: var(--purple) }
@@ -269,6 +269,40 @@ main:has([data-state="live"]) > .intro { display: none }
 .dimension input { min-width: 0; flex: 1; margin: 0; height: 40px; accent-color: var(--purple) }
 .dimension output { min-width: 45px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted) }
 #areaDialog .primary { margin-top: 12px }
+@media (max-height: 700px) {
+  #areaDialog.importing { padding-block: 16px }
+  #areaDialog.importing > h2 { margin-bottom: 10px }
+  #conversionWarning { margin-bottom: 6px; padding: 6px 10px }
+}
+@media (max-width: 639px) and (max-height: 700px) {
+  #areaDialog.importing #detectionTools { display: flex; flex-direction: column }
+  #areaDialog.importing .areaTools { order: 1 }
+}
+@media (min-width: 640px) and (max-height: 520px) {
+  #areaDialog.importing { width: min(760px, 100% - 32px) }
+  .importing .dialogBody {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px;
+    grid-template-areas:
+      "warning warning"
+      "preview heading"
+      "preview help"
+      "preview tools"
+      "playback tools"
+      "details details"
+      "info info"
+      "note note";
+  }
+  .importing #conversionWarning { grid-area: warning }
+  .importing #detectionHeading { grid-area: heading }
+  #areaDialog.importing #areaHelp { grid-area: help; margin: 0 }
+  #areaDialog.importing #areaSurface { grid-area: preview; margin-top: 0; align-self: center }
+  .importing #areaVideo { max-height: min(136px, 35svh) }
+  .importing #clipControls { grid-area: playback; margin-top: 0 }
+  .importing #detectionTools { grid-area: tools }
+  .importing #videoHeading { grid-area: details }
+  .importing #clipInfo { grid-area: info }
+  .importing #areaNote { grid-area: note }
+}
 #capture:is([data-state="waiting"],[data-state="recording"],[data-state="live"]) #preview { visibility: visible; background: #151427 }
 .status, time, #frameSummary {
   position: absolute;

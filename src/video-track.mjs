@@ -1,6 +1,6 @@
-import { mp4Reader } from './timing.mjs'
-import { readChunks } from './audio-track.mjs'
-import { readMetadata } from './metadata.mjs'
+import { mp4Reader } from './timing.mjs?v=0.54'
+import { readChunks } from './audio-track.mjs?v=0.54'
+import { readMetadata } from './metadata.mjs?v=0.54'
 
 const codecs = {
   avc1: 'H.264', avc3: 'H.264', hvc1: 'HEVC', hev1: 'HEVC',

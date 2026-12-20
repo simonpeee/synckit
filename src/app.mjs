@@ -1,7 +1,7 @@
-import { analyze, defaultRegion, fitRegion, maxPlaybackSeconds, durationError } from './analyze.mjs'
-import { fileVideoInfo, likelyConvertedSloMo } from './video-track.mjs'
-import { formatVideoDetails } from './metadata.mjs'
-import { correctedDelay, LiveSession, matchSummary, monitor, openCapture, previewCrop, previewLayout, signalGraph, trackSettings } from './live.mjs'
+import { analyze, defaultRegion, fitRegion, maxPlaybackSeconds, durationError } from './analyze.mjs?v=0.54'
+import { fileVideoInfo, likelyConvertedSloMo } from './video-track.mjs?v=0.54'
+import { formatVideoDetails } from './metadata.mjs?v=0.54'
+import { correctedDelay, LiveSession, matchSummary, monitor, openCapture, previewCrop, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.54'
 
 const $ = selector => document.querySelector(selector)
 $('#appearance').value = themeChoice
@@ -506,7 +506,7 @@ function setupAreaEditor() {
     $('#detectionTools').hidden = isPreview
     $('#previewTools').hidden = !isPreview
     $('#areaHelp').textContent = imported
-      ? 'Use the Width and Height sliders below to shrink the purple box, then drag it over the flash.'
+      ? 'Resize with sliders, then drag over the flash.'
       : isPreview
       ? 'Drag the teal frame to move the preview. Zoom in for more room to pan.'
       : 'Drag the purple box inside the teal preview. Width and height are percentages of the preview.'
@@ -592,6 +592,7 @@ function setupAreaEditor() {
   $('#fullArea').onclick = () => positionDetection(crop)
   function openEditor() {
     focus = previewFocus
+    areaDialog.classList.toggle('importing', imported)
     $('#area-heading').textContent = imported ? 'Analysis settings' : 'Detection Area'
     $('#detectionHeading').hidden = $('#videoHeading').hidden = !imported
     $('.areaModes').hidden = $('#previewCrop').hidden = imported
