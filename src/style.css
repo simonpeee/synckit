@@ -133,8 +133,7 @@ main:has([data-state="live"]) > .intro { display: none }
   width: 100%; min-height: 44px; margin: 7px 0 -10px; border-top: 1px solid var(--border);
   color: var(--purple); font-size: 14px; gap: 4px;
 }
-#frameSummary { margin-left: auto; font-size: 13px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums }
-#showDiagnostics svg { width: 16px }
+#showDiagnostics svg { width: 16px; margin-left: auto }
 #diagnostics h3 { color: var(--purple); font-size: 16px }
 #diagnostics h3:last-of-type { color: #008279 }
 #diagnostics dl {
@@ -218,7 +217,7 @@ main:has([data-state="live"]) > .intro { display: none }
 .dimension output { min-width: 45px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted) }
 #areaDialog .primary { margin-top: 12px }
 #capture:is([data-state="waiting"],[data-state="recording"],[data-state="live"]) #preview { visibility: visible; background: #151427 }
-.status, time {
+.status, time, #frameSummary {
   position: absolute;
   top: var(--inset);
   background: #0d0b1d99;
@@ -235,6 +234,12 @@ main:has([data-state="live"]) > .intro { display: none }
   font-weight: 500;
 }
 .status { left: var(--inset) }
+#frameSummary {
+  display: none; right: var(--inset); top: calc(var(--inset) + 37px);
+  height: 24px; padding: 0 8px; font-size: 12px; font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+[data-state="live"] #frameSummary:not(:empty) { display: flex }
 .indicators {
   display: none; position: absolute; top: var(--inset); left: 50%; transform: translateX(-50%);
   gap: 5px; pointer-events: none;
@@ -245,7 +250,7 @@ main:has([data-state="live"]) > .intro { display: none }
   background: var(--button); border: 1px solid #ffffff80; border-radius: 20px;
   box-shadow: 0 1px 5px #0003; width: 73px; height: 32px; font-size: 13px; font-weight: 650;
 }
-#toneIndicator { background: #008279 }
+#toneIndicator { background: var(--sound); color: #160817 }
 .indicators svg { width: 15px; height: 15px }
 .indicators .active { visibility: visible }
 @media (max-width: 650px), (orientation: landscape) and (max-height: 520px) {
@@ -334,13 +339,14 @@ body:has(dialog[open]) { overflow: hidden }
 dialog::backdrop { background: #14132780; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px) }
 dialog .close { position: absolute; top: 15px; right: 15px }
 #report { width: min(520px, 100% - 24px); font-variant-numeric: tabular-nums }
-#report-heading { margin-bottom: 4px }
-#reportCount { margin-top: 0; font-size: 14px }
+#report .reading { padding: 15px 0 }
+#matchDetails { border-block: 1px solid var(--border); margin-top: 16px }
+#matchDetails summary { padding: 14px 0; color: var(--purple); font-weight: 600; cursor: pointer }
 .stats { display: flex; gap: 4px; margin: 14px 0; border-radius: 14px; background: #f9f6ff; padding: 14px 2px }
 .stats div { flex: 1; text-align: center }
 .stats dt { color: #59546d; font-size: 13px }
-.stats dd { margin: 5px 0 0; font-size: clamp(13px, 4.2vw, 20px); font-weight: 700 }
-.stats div:first-child, #matchList strong { color: var(--purple) }
+.stats dd { margin: 5px 0 0; font-size: clamp(13px, 4vw, 18px); font-weight: 700 }
+#matchList strong { color: var(--purple) }
 #matchList h3 { border-top: 1px solid var(--border); padding: 13px 0; margin: 8px 0 0;
   display: flex; justify-content: space-between; font-size: 15px; gap: 6px; flex-wrap: wrap }
 #matchList canvas { width: 100%; height: 136px; display: block }
@@ -416,6 +422,7 @@ dialog .primary, dialog .secondary { margin-top: 22px; height: 52px }
   [data-state="recording"] .meter { left: 12px; transform: none; bottom: var(--inset); max-width: calc(100% - 140px) }
   #editArea, #fitPreview { font-size: 12px; min-height: 32px; padding: 0 10px }
   .status, time { font-size: 12px; height: 25px; padding: 0 10px }
+  #frameSummary { top: calc(var(--inset) + 30px) }
   .status::before { width: 7px; height: 7px }
   .actions { margin-top: 16px; gap: 10px }
   .primary, .secondary { font-size: 16px; height: 55px; border-radius: 14px; gap: 7px }

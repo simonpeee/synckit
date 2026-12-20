@@ -117,12 +117,13 @@ test('repeated delays retain ordinary jitter up to 20 ms and flag larger deviati
   assert.deepEqual(result.outliers, [false, false, false, false, false, true])
 })
 
-test('auto stop retains exactly the requested matches and their graph data across buffer changes', () => {
-  for (const limit of [6, 10]) {
-    const session = new LiveSession(limit)
+test('manual and automatic stops retain matches and graph data across buffer changes', () => {
+  for (const target of [0, 6, 10]) {
+    const session = new LiveSession(target)
+    const limit = target || 12
     const samples = { levels: new Array(400).fill(.2), origin: 0, stepMs: 5, minimumDb: -40, frequency: '500' }
     const frames = video().slice(0, 60)
-    for (let i = 0; i <= limit; i++) {
+    for (let i = 0; i < limit + (target ? 1 : 0); i++) {
       session.clearWindow()
       const tones = [1000 + (i % 2 ? 100 : -50)]
       session.read(frames, tones, 2000, 50, samples)
@@ -141,7 +142,7 @@ test('auto stop retains exactly the requested matches and their graph data acros
     }
     session.reset()
     assert.equal(session.matches.length, 0)
-    assert.equal(session.target, limit)
+    assert.equal(session.target, target)
   }
 })
 

@@ -137,7 +137,7 @@ export class LiveSession {
       if (this.target && this.totals.matched >= this.target) break
       const { flash, tone } = pair
       if (flash <= this.lastFlash || tone <= this.lastTone) continue
-      if (this.target) {
+      if (samples) {
         const plot = { ...pair, frequency: samples.frequency, minimumDb: samples.minimumDb }
         this.matches.push(plot)
         this.pendingPlots.push(plot)

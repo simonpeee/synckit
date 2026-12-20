@@ -1,5 +1,5 @@
 import { analyze, defaultRegion, fitRegion } from './analyze.mjs?v=0.20'
-import { correctedDelay, LiveSession, matchSummary, monitor, openCapture, previewCrop, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.25'
+import { correctedDelay, LiveSession, matchSummary, monitor, openCapture, previewCrop, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.28'
 
 const $ = selector => document.querySelector(selector)
 $('#appearance').value = themeChoice
@@ -119,24 +119,26 @@ function saveMeasurement(delayMs, tone, live) {
   saveHistory()
 }
 
-function showResult({ delayMs, count }, live = false) {
-  const offset = live ? offsets.live : offsets.video
+function showResult({ delayMs, count }) {
+  const offset = offsets.video
   delayMs = correctedDelay(delayMs, offset)
   const tone = frequency.selectedOptions[0].text
-  saveMeasurement(delayMs, tone, live)
+  saveMeasurement(delayMs, tone, false)
   $('#value').textContent = Math.abs(delayMs) + ' ms'
   $('#direction').textContent = describe(delayMs)
-  $('#matches').textContent = count + ' pairs matched · ' + tone + (live ? ' · Live' : '')
+  $('#matches').textContent = count + ' pairs matched · ' + tone
   if (offset) $('#matches').textContent += ' · Offset ' + signedMs(offset)
-  $('#result .fine').textContent = live
-    ? 'Live estimates include camera and microphone latency. Confirm with a recorded video before making a fine adjustment.'
-    : 'This is an estimate. Camera timing and sound travel can affect the result. Test again after adjusting.'
-  $('#advice').textContent = Math.abs(delayMs) <= 20
-    ? 'The difference is within about one camera frame. Leave your settings as they are.'
+  $('#advice').textContent = adjustment(delayMs)
+  $('#result').showModal()
+}
+
+function adjustment(delayMs, live = false) {
+  return Math.abs(delayMs) <= 20
+    ? live ? 'The average is close to zero. Leave your settings as they are.'
+      : 'The difference is within about one camera frame. Leave your settings as they are.'
     : delayMs < 0
       ? 'Increase audio delay on your receiver or TV by about ' + Math.abs(delayMs) + ' ms.'
       : 'Reduce audio delay by about ' + delayMs + ' ms. If it’s already at zero, try bypassing audio processing or delaying video.'
-  $('#result').showModal()
 }
 
 function signedMs(ms) {
@@ -144,24 +146,69 @@ function signedMs(ms) {
   return (rounded > 0 ? '+' : '') + rounded + ' ms'
 }
 
-function showReport(matches) {
+function finishLive() {
+  if (!current?.monitor) return
+  const { matches } = current.detections
+  const { fps } = current.monitor.diagnostics()
+  $('#sensitivityDialog').close()
+  areaDialog.close()
+  cancel()
+  showReport(matches, fps)
+}
+
+function showReport(matches, fps) {
   const dialog = $('#report')
-  const list = $('#matchList')
-  const { average, min, max, outliers } = matchSummary(matches)
+  const details = $('#matchDetails')
+  details.open = false
+  details.hidden = !matches.length
+  $('#reportOffset').textContent = signedMs(offsets.live)
+  $('#outlierNote').hidden = true
+  $('#frameNote').hidden = !matches.length
+  dialog.showModal()
+  dialog.scrollTop = 0
+  if (!matches.length) {
+    $('#meanDelay').textContent = $('#minDelay').textContent = $('#maxDelay').textContent = '—'
+    $('#reportDirection').textContent = 'No matches'
+    $('#reportCount').textContent = '0 pairs matched'
+    $('#liveAdvice').textContent = 'Keep your settings unchanged. Frame the flash in Detection Area, check the tone frequency and try again.'
+    return
+  }
+  const summary = matchSummary(matches)
+  const { average, min, max, outliers } = summary
   const pitch = value => value === 'any' ? 'Any' : value + ' Hz'
   const tone = matches.every(m => m.frequency === matches[0].frequency) ? pitch(matches[0].frequency) : 'Mixed'
   const adjust = value => correctedDelay(value, offsets.live)
-  saveMeasurement(adjust(average), tone, true)
-  $('#reportCount').textContent = matches.length + ' matches · ' + tone + ' · Average saved to History'
-  $('#meanDelay').textContent = signedMs(adjust(average))
+  const delay = adjust(average)
+  const preliminary = matches.length < 3
+  if (!preliminary) saveMeasurement(delay, tone, true)
+  $('#reportCount').textContent = matches.length + (matches.length === 1 ? ' pair' : ' pairs') + ' matched · ' + tone
+  $('#meanDelay').textContent = signedMs(delay)
+  $('#reportDirection').textContent = describe(delay)
   $('#minDelay').textContent = signedMs(adjust(min))
   $('#maxDelay').textContent = signedMs(adjust(max))
-  $('#plotNote').textContent = (offsets.live ? 'Offset ' + signedMs(offsets.live) +
-    ' applied to delays and graphs. ' : '') + 'Time in ms from the flash. Dots mark each onset.'
+  $('#liveAdvice').textContent = preliminary
+    ? 'Preliminary result. Capture at least three pairs before adjusting. This run was not saved.'
+    : adjustment(delay, true)
+  const interval = fps > 0 ? 'At ' + fps.toFixed(1) + ' fps, frames are about ' + Math.round(1000 / fps) + ' ms apart.'
+    : 'At 30 fps, frames are about 33 ms apart.'
+  $('#frameNote').textContent = interval + ' Frame timing and mic latency limit precision. Retest after adjusting. If you can’t reach 0 ms, favour slightly late audio over early audio.'
   const excluded = outliers.filter(Boolean).length
   $('#outlierNote').hidden = !excluded
   $('#outlierNote').textContent = 'Average uses ' + (matches.length - excluded) + ' of ' + matches.length +
     ' matches. Min and max include all matches.'
+  details.ontoggle = () => {
+    if (!details.open) return
+    details.ontoggle = null
+    showPlots(matches, summary, pitch, adjust)
+  }
+  dialog.onclose = () => { details.ontoggle = null }
+}
+
+function showPlots(matches, { min, max, outliers }, pitch, adjust) {
+  const dialog = $('#report')
+  const list = $('#matchList')
+  $('#plotNote').textContent = (offsets.live ? 'Offset ' + signedMs(offsets.live) +
+    ' applied to delays and graphs. ' : '') + 'Time from flash in ms. Positive means late audio, negative means early.'
   // Give every plot the same time scale, with the flash at zero.
   const span = Math.ceil((Math.max(Math.abs(adjust(min)), Math.abs(adjust(max))) + 75) / 250) * 250
   const plots = matches.map((match, i) => {
@@ -193,8 +240,6 @@ function showReport(matches) {
     list.replaceChildren()
     dialog.onclose = null
   }
-  dialog.showModal()
-  dialog.scrollTop = 0
   observer.observe(list)
 }
 
@@ -562,12 +607,9 @@ function meter(session) {
 
 function updateLive(session, readingData) {
   const { flashes, tones, matched, flashTimes, toneTimes, estimate, micDb = -80, silent } = readingData
-  const { target, matches } = session.detections
+  const { target } = session.detections
   if (target && matched >= target) {
-    $('#sensitivityDialog').close()
-    areaDialog.close()
-    cancel()
-    showReport(matches)
+    finishLive()
     return
   }
   $('#flashIndicator').classList.toggle('active', readingData.flashActive)
@@ -575,8 +617,6 @@ function updateLive(session, readingData) {
   // A restarted stream can settle on new dimensions after the first frame
   // without firing a video resize event.
   if (preview.videoWidth !== previewWidth || preview.videoHeight !== previewHeight) showSampleBox()
-  const stable = !silent && estimate && estimate.count >= 3
-  session.result = stable ? { delayMs: estimate.delayMs, count: matched } : null
   const delay = estimate && correctedDelay(estimate.delayMs, offsets.live)
   const reading = silent ? 'No mic signal' : estimate ? Math.abs(delay) + ' ms · ' + describe(delay) : 'Listening…'
   $('#micDb').textContent = (micDb <= -80 ? '≤−80' : Math.round(micDb)) + ' dBFS'
@@ -586,7 +626,7 @@ function updateLive(session, readingData) {
     tones + (tones === 1 ? ' tone' : ' tones') + ' · ' + matched + (target ? '/' + target : '') + ' matched'
   $('#liveHint').textContent = silent ? 'Check microphone access and disconnect any unused Bluetooth headset.'
     : target ? 'Auto stop after ' + target + ' matches.'
-    : stable ? 'Reset after adjusting, or stop to save.'
+    : matched >= 3 ? 'Reset after adjusting, or stop to save.'
     : estimate ? 'Preliminary estimate. Keep going for three matches.'
     : flashTimes.length >= 2 && !toneTimes.length ? 'Check the tone frequency or raise tone sensitivity.'
     : toneTimes.length >= 2 && !flashTimes.length ? 'Check the detection area or raise flash sensitivity.'
@@ -598,7 +638,7 @@ function updateDiagnostics(session, opening = false) {
   const format = (value, unit = '', digits = 0) =>
     Number.isFinite(value) ? value.toFixed(digits) + unit : 'Unavailable'
   const fps = format(stats.fps, ' fps', 1)
-  $('#frameSummary').textContent = stats.fps ? fps : 'Waiting for frames'
+  $('#frameSummary').textContent = stats.fps ? fps : ''
   if (!opening && !$('#diagnostics').open) return
   $('#diagSize').textContent = preview.videoWidth ? preview.videoWidth + ' × ' + preview.videoHeight : 'Unavailable'
   $('#diagRate').textContent = format(trackSettings(session.stream.getVideoTracks()[0]).frameRate, ' fps', 1)
@@ -723,12 +763,7 @@ $('#retryMic').onclick = () => {
   cancel()
   record(true, detections)
 }
-$('#stopLive').onclick = () => {
-  const result = current?.result
-  cancel()
-  if (result) showResult(result, true)
-  else error('Live stopped without a stable reading. Capture at least three matching flashes and tones to save a result.')
-}
+$('#stopLive').onclick = finishLive
 $('#cancel').onclick = cancel
 $('#import').onclick = () => $('#file').click()
 $('#native').onclick = () => $('#camera').click()

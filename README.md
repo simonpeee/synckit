@@ -55,17 +55,17 @@ Use **Min level** under the Live graph to move the dashed orange line above the 
 
 ### Live
 
-Open the app on your phone. **Live** and **Any** frequency are selected by default. Tap **Start live** and allow the microphone and camera. Keep the page visible. The app compares screen brightness and microphone levels continuously without saving a video. A preliminary estimate appears after one pair. Three consistent pairs are needed to save a measurement.
+Open the app on your phone. **Live** and **Any** frequency are selected by default. Tap **Start live** and allow the microphone and camera. Keep the page visible. The app compares screen brightness and microphone levels continuously without saving a video. A preliminary estimate appears after one pair. Capture at least three pairs to save a measurement.
 
 You can switch tone frequencies during Live. The graph and delay estimate start fresh for the new frequency. Session counts continue until you tap **Reset**.
 
 Before starting Live, choose **6** or **10** under **Auto stop** to end capture after that many matched pairs. **Manual** is the default. **Reset** starts the count over. **Cancel** discards the run.
 
-At the target, the summary shows the average, minimum and maximum audio delay across the run. The average saved to History excludes matches farther from the median than the larger of 20 ms or three median absolute deviations. These matches are labeled **Outlier** and still count toward the minimum and maximum.
+**Stop live** and **Auto stop** open the same **Test Result** screen. It shows the average delay, matched pairs, minimum, maximum and calibration offset. The suggested adjustment uses the corrected average. At 30 fps, frames are about 33 ms apart, so small differences are hard to resolve. Aim for zero and favour slightly late audio over early audio.
 
-Each graph uses the flash as zero. Positive values mean the tone arrived late and negative values mean it arrived early. The individual graphs only remain available until you close the summary.
+Open **Match details** to see each pair’s graph and delay. Each graph uses the flash as zero. Positive values mean the tone arrived late and negative values mean it arrived early. The average excludes matches farther from the median than the larger of 20 ms or three median absolute deviations. These matches are labeled **Outlier** and still count toward the minimum and maximum. Graphs are available until you close the result.
 
-The preview shows a purple **Flash** or teal **Tone** badge for about half a second after each detection. They appear independently. Use the graph dots to compare onset times, since the badges appear after confirmation.
+The preview shows the observed frame rate below the timer. A purple **Flash** or pink **Tone** badge appears for about half a second after each detection. They appear independently. Use the graph dots to compare onset times, since the badges appear after confirmation.
 
 Live and Video confirm a tone when four of five consecutive 5 ms samples pass the pitch and level checks. The marker uses the first qualifying sample. Brief clicks and loud sounds at other frequencies can move the mic line without generating a marker.
 
@@ -73,7 +73,7 @@ Live requests a 16:9 camera feed. The preview fills the viewfinder, cropping aro
 
 **Cancel** releases the camera and microphone. Starting Live again on the same page keeps your Fit or Fill choice and requests the previous camera and frame size. If the camera is unavailable, the browser can select another rear camera.
 
-Flash, tone and match totals accumulate throughout the session until you tap **Reset**. The delay estimate uses up to five recent flashes and expires if the signal stops. Tap **Reset** after adjusting the receiver. **Stop live** saves a stable reading in History. **Cancel** discards it. Camera preview and microphone buffering can bias a live reading, so confirm small adjustments with Video.
+Flash, tone and match totals accumulate throughout the session until you tap **Reset**. The live estimate uses up to five recent flashes and expires if the signal stops. The final average uses the full run since the last reset. With at least three pairs, Syncit saves that average to History. Tap **Reset** after adjusting the receiver. Camera preview and microphone buffering can bias a live reading, so confirm small adjustments with Video.
 
 The live graph shows the last four seconds, with the newest samples on the right. Purple uses the left axis for brightness in the selected detection area (0–100%). Pink uses the right axis for microphone level (−80 to 0 dBFS, relative to digital full scale). The mic line responds to all sound. The numeric readout holds the highest short-window level for half a second. Dots mark detected flashes and matching tones. A pink dot to the right of its purple partner means audio arrived late. **Reset** clears both traces.
 
