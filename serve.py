@@ -16,7 +16,7 @@ FILES = {
     '/assets/theater.svg': 'image/svg+xml',
     '/src/style.css': 'text/css',
     **{f'/src/{module}.mjs': 'text/javascript'
-       for module in ('app', 'analyze', 'audio-track', 'detector', 'timing', 'live', 'mic-worklet')},
+       for module in ('app', 'analyze', 'audio-track', 'video-track', 'detector', 'timing', 'live', 'mic-worklet')},
 }
 
 
