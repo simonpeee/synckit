@@ -1,7 +1,14 @@
 import { analyze, defaultRegion, fitRegion } from './analyze.mjs?v=0.20'
-import { correctedDelay, LiveSession, matchSummary, monitor, openCapture, previewCrop, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.20'
+import { correctedDelay, LiveSession, matchSummary, monitor, openCapture, previewCrop, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.25'
 
 const $ = selector => document.querySelector(selector)
+$('#appearance').value = themeChoice
+$('#appearance').onchange = event => {
+  themeChoice = event.target.value
+  applyAppearance()
+  try { localStorage.setItem('syncit-theme', themeChoice) } catch {}
+}
+
 const preview = $('#preview')
 const viewer = preview.parentElement
 let previewWidth = 0, previewHeight = 0
@@ -177,8 +184,11 @@ function showReport(matches) {
     return () => draw(match.frames, match.levels, match.origin, match.stepMs, match.flash + span,
       { flashTimes: [match.flash], toneTimes: [match.tone] })
   })
-  const observer = new ResizeObserver(() => plots.forEach(draw => draw()))
+  const redraw = () => plots.forEach(draw => draw())
+  const observer = new ResizeObserver(redraw)
+  systemDark.addEventListener('change', redraw)
   dialog.onclose = () => {
+    systemDark.removeEventListener('change', redraw)
     observer.disconnect()
     list.replaceChildren()
     dialog.onclose = null

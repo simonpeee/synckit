@@ -5,8 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f7f7fb">
   <title>Syncit</title>
-  <link rel="stylesheet" href="src/style.css?v=0.21">
-  <script type="module" src="src/app.mjs?v=0.23"></script>
+  <script>
+    // Set the appearance before the first paint.
+    const systemDark = matchMedia('(prefers-color-scheme: dark)')
+    let themeChoice = 'dark'
+    try { themeChoice = localStorage.getItem('syncit-theme') || 'dark' } catch {}
+    function applyAppearance() {
+      const dark = themeChoice === 'system' ? systemDark.matches : themeChoice === 'dark'
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+      document.querySelector('meta[name="theme-color"]').content = dark ? '#101018' : '#f7f7fb'
+    }
+    applyAppearance()
+    systemDark.addEventListener('change', applyAppearance)
+  </script>
+  <link rel="stylesheet" href="src/style.css?v=0.25">
+  <script type="module" src="src/app.mjs?v=0.25"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -28,8 +41,16 @@
 
   <header>
     <div class="bar">
-      <h1 class="brand"><svg><use href="#logo"/></svg><span>Syncit <small class="version">v0.24</small></span></h1>
+      <h1 class="brand"><svg><use href="#logo"/></svg><span>Syncit <small class="version">v0.26</small></span></h1>
       <nav aria-label="Tools">
+        <label class="appearance" title="Appearance">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 0 0 18Z"/></svg>
+          <select id="appearance" aria-label="Appearance">
+            <option value="system">Use device setting</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </label>
         <button data-open="history"><svg><use href="#clock"/></svg>History</button>
         <button data-open="guide"><svg><use href="#help"/></svg>Guide</button>
       </nav>

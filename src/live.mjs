@@ -415,11 +415,12 @@ export function signalGraph(canvas, sensitivity, offsetMs = 0, halfSpanMs = 0) {
   const windowMs = halfSpanMs ? 2 * halfSpanMs : 4000
   const ctx = canvas.getContext('2d')
   const styles = getComputedStyle(canvas)
-  const flash = styles.getPropertyValue('--flash').trim()
-  const sound = styles.getPropertyValue('--sound').trim()
-  const threshold = styles.getPropertyValue('--threshold').trim()
-
   return (frames, levels, origin, stepMs, nowMs, reading) => {
+    const flash = styles.getPropertyValue('--flash').trim()
+    const sound = styles.getPropertyValue('--sound').trim()
+    const threshold = styles.getPropertyValue('--threshold').trim()
+    const muted = styles.getPropertyValue('--muted').trim()
+    const grid = styles.getPropertyValue('--grid').trim()
     const width = canvas.clientWidth, height = canvas.clientHeight
     if (!width || !height) return
     const scale = window.devicePixelRatio || 1
@@ -453,11 +454,11 @@ export function signalGraph(canvas, sensitivity, offsetMs = 0, halfSpanMs = 0) {
       ctx.fillStyle = sound
       ctx.fillText(i * 20 - 80, right + 6, row)
       ctx.textAlign = 'center'
-      ctx.fillStyle = '#636476'
+      ctx.fillStyle = muted
       const label = halfSpanMs ? (2 - i) * halfSpanMs / 2 : i === 0 ? 'Now' : '−' + i + 's'
       ctx.fillText(label, col, bottom + 16)
     }
-    ctx.strokeStyle = '#e7e7f0'
+    ctx.strokeStyle = grid
     ctx.stroke()
 
     ctx.save()

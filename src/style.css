@@ -2,7 +2,11 @@
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
   color: #191928;
   background: #f7f7fb;
-  --purple: #6a1fe4;
+  --button: #6a1fe4;
+  --purple: var(--button);
+  --surface: #fff;
+  --track: #eaeaf2;
+  --grid: #e7e7f0;
   --muted: #636476;
   --threshold: #ae5600;
   --border: #e3e3ed;
@@ -41,7 +45,7 @@ button, a {
 button:active, a:active { transform: scale(.98) }
 :focus-visible { outline: 3px solid var(--purple); outline-offset: 4px }
 header {
-  background: #fff;
+  background: var(--surface);
   border-bottom: 1px solid var(--border);
   padding-top: env(safe-area-inset-top);
 }
@@ -58,6 +62,12 @@ header {
 .brand span { white-space: nowrap }
 .version { color: var(--muted); font-size: 12px; font-weight: 500; letter-spacing: 0 }
 nav { gap: 30px }
+.appearance {
+  position: relative; display: grid; place-items: center;
+  width: 44px; height: 44px; margin: 0 -10px; color: var(--muted);
+}
+.appearance:focus-within { outline: 2px solid var(--purple); border-radius: 50% }
+.appearance select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px }
 nav button { color: #444454; font-size: 15px; font-weight: 550; min-height: 44px; gap: 8px }
 main {
   width: min(744px, 100% - 64px);
@@ -68,13 +78,13 @@ main {
 .settings, .modes, .tone, .liveTop { display: flex; align-items: center }
 .settings, .liveTop { justify-content: space-between }
 .settings { margin-bottom: 14px; gap: 8px }
-.modes { padding: 4px; background: #eaeaf2; border-radius: 14px }
+.modes { padding: 4px; background: var(--track); border-radius: 14px }
 .modes button { border-radius: 11px; height: 38px; font-size: 15px; width: 106px; color: var(--muted); gap: 7px }
-.modes [aria-pressed="true"] { background: white; box-shadow: 0 1px 4px #1919281a; color: var(--purple) }
+.modes [aria-pressed="true"] { background: var(--surface); box-shadow: 0 1px 4px #1919281a; color: var(--purple) }
 .modes svg, .tone svg { width: 19px; height: 19px }
 .tone { position: relative; color: var(--purple); margin-left: auto }
 .tone select {
-  appearance: none; -webkit-appearance: none; background: white; color: #303044;
+  appearance: none; -webkit-appearance: none; background: var(--surface); color: #303044;
   border-radius: 13px; border: 1px solid var(--border); cursor: pointer;
   font: inherit; font-weight: 550; padding: 0 36px 0 42px; height: 46px;
 }
@@ -82,7 +92,7 @@ main {
 .tone svg:last-child { left: auto; right: 10px; color: var(--muted) }
 .settings :disabled { opacity: 1; pointer-events: none }
 #sensitivityButton {
-  background: white; color: var(--purple); font-size: 15px; gap: 6px;
+  background: var(--surface); color: var(--purple); font-size: 15px; gap: 6px;
   border: 1px solid var(--border); border-radius: 13px; height: 46px; padding: 0 13px;
 }
 #sensitivityButton:disabled { opacity: .5 }
@@ -100,12 +110,12 @@ main {
   --sound: #f02c79;
 }
 #livePanel {
-  margin-top: 14px; padding: 9px 18px 16px; border-radius: 18px; border: 1px solid var(--border); background: white;
+  margin-top: 14px; padding: 9px 18px 16px; border-radius: 18px; border: 1px solid var(--border); background: var(--surface);
 }
 .traceKey, .traceKey span { display: flex; align-items: center }
 .traceKey {
   justify-content: space-between; font-size: 14px; font-weight: 600;
-  padding-top: 13px; margin: 5px 0 6px; border-top: 1px solid #ececf3;
+  padding-top: 13px; margin: 5px 0 6px; border-top: 1px solid var(--border);
 }
 .traceKey span { color: var(--flash); gap: 5px }
 .traceKey span:last-child { color: var(--sound) }
@@ -175,13 +185,13 @@ main:has([data-state="live"]) > .intro { display: none }
 #fitPreview { left: var(--inset) }
 #editArea::before, #fitPreview::before { content: ""; position: absolute; inset: -6px 0 }
 #editArea svg, #fitPreview svg { width: 17px; height: 17px }
-#editArea.custom { background: var(--purple) }
+#editArea.custom { background: var(--button) }
 [data-state="idle"] #editArea, [data-state="waiting"] #editArea { display: none }
 #retryMic, .areaTools button { color: var(--purple); min-height: 44px; font-size: 15px }
 #micDb { font-variant-numeric: tabular-nums }
-.areaModes { display: flex; padding: 4px; border-radius: 14px; background: #eaeaf2 }
+.areaModes { display: flex; padding: 4px; border-radius: 14px; background: var(--track) }
 .areaModes button { flex: 1; min-height: 40px; border-radius: 11px; gap: 6px; font-size: 14px }
-.areaModes button[aria-pressed="true"] { background: white; box-shadow: 0 1px 4px #1919281a }
+.areaModes button[aria-pressed="true"] { background: var(--surface); box-shadow: 0 1px 4px #1919281a }
 .areaModes button::before { content: ""; width: 11px; height: 8px; border: 2px solid var(--purple); border-radius: 3px }
 #movePreview::before { border-color: #008279; width: 15px }
 #previewZoom { accent-color: #008279 }
@@ -232,7 +242,7 @@ main:has([data-state="live"]) > .intro { display: none }
 [data-state="live"] .indicators { display: flex }
 .indicators span {
   visibility: hidden; display: flex; align-items: center; justify-content: center; gap: 4px;
-  background: var(--flash); border: 1px solid #ffffff80; border-radius: 20px;
+  background: var(--button); border: 1px solid #ffffff80; border-radius: 20px;
   box-shadow: 0 1px 5px #0003; width: 73px; height: 32px; font-size: 13px; font-weight: 650;
 }
 #toneIndicator { background: #008279 }
@@ -259,7 +269,7 @@ progress { width: 50%; accent-color: var(--purple); height: 8px }
 #scan { position: absolute; left: 50%; top: 50%; width: 2px; height: 2px; opacity: .01; pointer-events: none }
 .settingRow {
   display: flex; align-items: center; gap: 4px; width: 100%; margin-top: 14px; padding: 4px 4px 4px 14px;
-  font-size: 15px; font-weight: 600; background: #eaeaf2; border-radius: 14px;
+  font-size: 15px; font-weight: 600; background: var(--track); border-radius: 14px;
   font-variant-numeric: tabular-nums;
 }
 .settingRow > span:first-child { margin-right: auto }
@@ -272,14 +282,14 @@ progress { width: 50%; accent-color: var(--purple); height: 8px }
 .offsetControl { gap: 4px }
 .offsetControl svg { width: 15px; height: 15px }
 #autoStop input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer }
-#autoStop label:has(:checked), .offsetControl { color: var(--purple); background: white; box-shadow: 0 1px 4px #1919281a }
+#autoStop label:has(:checked), .offsetControl { color: var(--purple); background: var(--surface); box-shadow: 0 1px 4px #1919281a }
 #autoStop label:has(:focus-visible) { outline: 2px solid var(--purple) }
 .actions { gap: 14px; margin-top: 20px }
 #editOffset:not([hidden]) + .actions { margin-top: 14px }
 #offsetForm label { font-size: 14px; font-weight: 600 }
 .offsetInputs { display: flex; gap: 10px; margin: 8px 0 14px }
 .offsetInputs > * { min-width: 0; flex: 1; font: inherit; font-size: 16px; padding: 12px;
-  border-radius: 12px; border: 1px solid var(--border); background: white; color: inherit }
+  border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: inherit }
 #clearOffset { color: var(--purple); margin: 8px auto 0; min-height: 44px }
 .primary, .secondary {
   height: 60px;
@@ -289,11 +299,11 @@ progress { width: 50%; accent-color: var(--purple); height: 8px }
   width: 100%;
 }
 .primary {
-  background: var(--purple); color: #fff;
+  background: var(--button); color: #fff;
   box-shadow: 0 4px 9px #6a1fe422, inset 0 1px 1px #ffffff33;
 }
 .primary svg { width: 23px; height: 23px }
-.secondary, #reference { background: white; border: 1px solid var(--border); box-shadow: 0 2px 4px #11133305 }
+.secondary, #reference { background: var(--surface); border: 1px solid var(--border); box-shadow: 0 2px 4px #11133305 }
 .actions .secondary { width: 39%; flex-shrink: 0 }
 #finish { background: #d7334a }
 [data-state="waiting"] #cancel, [data-state="analyzing"] #cancel { width: 100% }
@@ -317,7 +327,7 @@ progress { width: 50%; accent-color: var(--purple); height: 8px }
 footer { color: #737486; gap: 6px; font-size: 14px; justify-content: center; margin-top: 24px }
 footer svg { width: 16px; height: 16px }
 dialog {
-  color: inherit; width: min(450px, 100% - 32px); max-height: 90dvh; border: none; border-radius: 24px;
+  background: var(--surface); color: inherit; width: min(450px, 100% - 32px); max-height: 90dvh; border: none; border-radius: 24px;
   padding: 30px; box-shadow: 0 20px 90px #100b3930;
 }
 body:has(dialog[open]) { overflow: hidden }
@@ -350,8 +360,35 @@ dialog .primary, dialog .secondary { margin-top: 22px; height: 52px }
 .entry { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--border) }
 .entry span { font-size: 14px; color: var(--muted) }
 .entry strong { font-size: 15px; text-align: right }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  background: #101018;
+  color: #f5f4ff;
+  --surface: #1d1d2b;
+  --track: #292938;
+  --grid: #404054;
+  --border: #39394c;
+  --muted: #b6b5cb;
+  --purple: #bb99ff;
+  --threshold: #ffb563;
+}
+[data-theme="dark"] :is(#capture, #report) { --sound: #ff629e }
+[data-theme="dark"] :is(nav button, .tone select, li strong) { color: inherit }
+[data-theme="dark"] :is(.modes, .areaModes) button[aria-pressed="true"],
+[data-theme="dark"] #autoStop label:has(:checked),
+[data-theme="dark"] .offsetControl { background: #41405a }
+[data-theme="dark"] :is(dialog p, ol, .stats dt, footer) { color: var(--muted) }
+[data-theme="dark"] :is(#hint, .reading, .stats, .tile) { background: #302744 }
+[data-theme="dark"] .round { background: var(--track); color: inherit }
+[data-theme="dark"] #notice { background: #492530; color: #ffbdc3 }
+[data-theme="dark"] #matchList small { background: #492f19; color: var(--threshold) }
+[data-theme="dark"] #diagnostics h3:last-of-type { color: #62decc }
+[data-theme="dark"] :is(#toneSensitivity, #previewZoom) { accent-color: #62decc }
+[data-theme="dark"] #movePreview::before { border-color: #62decc }
+
 @media (hover: hover) {
-  .primary:hover { background-color: color-mix(in srgb, var(--purple) 88%, black) }
+  [data-theme="dark"] :is(.round:hover, .clip:hover .round, .secondary:hover) { background: #38314d }
+  .primary:hover { background-color: color-mix(in srgb, var(--button) 88%, black) }
   .round:hover, .clip:hover .round, .secondary:hover { background: #eeeaff }
   nav button:hover, .clip:hover .round, .round:hover { color: var(--purple) }
 }
@@ -393,6 +430,9 @@ dialog .primary, dialog .secondary { margin-top: 22px; height: 52px }
   .round { width: 40px; height: 40px }
   footer { font-size: 13px; margin-top: 21px }
   dialog { padding: 24px 21px }
+}
+@media (max-width: 365px) {
+  nav button svg { display: none }
 }
 @media (max-width: 380px) {
   main { width: calc(100% - 28px) }
