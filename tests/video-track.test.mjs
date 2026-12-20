@@ -17,8 +17,15 @@ test('import preview reads frame rate before or after the video payload', async 
   extended.writeBigUInt64BE(32n, 8)
   const video = { codec: 'H.264', fps: 30, width: 1280, height: 720,
     writingLibrary: undefined, appleSegment: false, movName: false }
-  assert.deepEqual(await fileVideoInfo(new Blob([reference])), { container: 'MP4', ...video })
-  assert.deepEqual(await fileVideoInfo(new Blob([extended, metadata])), video)
+  const { details, bitrate, brand, ...preview } = await fileVideoInfo(new Blob([reference]))
+  assert.deepEqual(preview, { container: 'MP4', ...video })
+  assert.equal(brand, 'isom')
+  assert.equal(bitrate, 56038)
+  assert.equal(details.video['Codec ID'], 'avc1')
+  assert.equal(details.audio['Sample rate'], '48000 Hz')
+  const after = await fileVideoInfo(new Blob([extended, metadata]))
+  assert.equal(after.bitrate, bitrate)
+  assert.equal(after.fps, 30)
   assert.deepEqual(await fileVideoInfo(new Blob([extended.subarray(0, 10)])), {})
 })
 

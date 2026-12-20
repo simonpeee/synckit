@@ -99,13 +99,9 @@ For home theater measurements, use a recording of the actual screen and speakers
 
 Tap **Import video**, then **Choose File** to select the original. Importing from Photos can convert the clip to 30 fps. On iPhone, Syncit warns when a 30 fps MP4 has no identified writing library and contains an Apple segment identifier or has a .MOV filename. These are clues to conversion, so the warning lets you continue.
 
-Import the MOV or MP4 with sound. Leave **Clip speed** on **Normal** for original 120 fps or 240 fps files that play in real time. Choose **¼ speed** for 120 fps played at 30 fps or **⅛ speed** for 240 fps played at 30 fps. Use the speed of the slow section, since normal-speed ends can change the total duration.
+Syncit reads frame timing automatically. A converted file can lose the original frame timestamps. Import an original with sound for accurate timing. When track timing is unavailable, the results estimate the rate from sampled frames.
 
-**Auto-detect speed transitions** is on by default for slow-motion imports. Tap **Start analysis**. Syncit looks for at least three flash and tone pairs with regular spacing. If the intervals vary, it checks for similar flash durations and consistent audio delays. The result shows the first and last matched events in playback seconds.
-
-If no steady sequence is found, the clip reopens for manual marking. You can also turn off automatic detection. Scrub past the first transition and tap **Set start**. Scrub just before the final transition and tap **Set end**. Include at least three complete flashes and tones. **Whole clip** clears both marks. Syncit corrects both clocks for the selected speed before applying the Video offset. Use the original recording if the sound was removed or retimed separately.
-
-Video results show the file’s frame rate and, for slow motion, the effective capture rate. When track timing is unavailable, Syncit estimates the rate from sampled frames, which can understate the capture rate.
+Open **Video details** to inspect the file, video and audio tracks, and supported QuickTime metadata. Average video bitrate excludes audio and container overhead. Location and identifiers are collapsed by default. Metadata stays on this device.
 
 For high frame rates Syncit decodes supported H.264 and HEVC tracks directly. When direct decoding is unavailable, it slows playback for sampling and keeps the original timestamps. This can take up to eight times the clip duration. The Video calibration offset applies to both recordings and imports independently of Live.
 

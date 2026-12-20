@@ -1,5 +1,6 @@
 import { mp4Reader } from './timing.mjs'
 import { readChunks } from './audio-track.mjs?v=0.29'
+import { readMetadata } from './metadata.mjs'
 
 const codecs = {
   avc1: 'H.264', avc3: 'H.264', hvc1: 'HEVC', hev1: 'HEVC',
@@ -38,6 +39,7 @@ export async function fileVideoInfo(file) {
     const name = header.getUint32(4)
     if (name === 0x66747970 && size >= 12) { // ftyp
       const brand = String.fromCharCode(...new Uint8Array(header.buffer, 8, 4)).trim()
+      info.brand = brand
       if (brand === 'qt') info.container = 'MOV'
       else if (/^(mp4[12]|iso\d*|isom|avc1|M4V)$/.test(brand)) info.container = 'MP4'
     }
@@ -70,6 +72,9 @@ export async function fileVideoInfo(file) {
           info.height = view.getUint16(entry + 34)
         }
       }
+      try {
+        await readMetadata(file, bytes, track, info)
+      } catch { /* Optional tags must not prevent previewing the clip. */ }
       break
     }
     at += length

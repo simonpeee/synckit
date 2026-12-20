@@ -1,5 +1,5 @@
 import { analyze, defaultRegion, fitRegion, maxPlaybackSeconds, durationError } from './analyze.mjs?v=0.40'
-import { fileVideoInfo, likelyConvertedSloMo } from './video-track.mjs?v=0.43'
+import { fileVideoInfo, likelyConvertedSloMo } from './video-track.mjs?v=0.45'
 import { correctedDelay, LiveSession, matchSummary, monitor, openCapture, previewCrop, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.29'
 
 const $ = selector => document.querySelector(selector)
@@ -124,7 +124,7 @@ function formatFps(fps) {
   return Number(fps.toFixed(2)) + ' fps'
 }
 
-function showResult({ delayMs, count, fps, estimated, autoRange }, slowdown) {
+function showResult({ delayMs, count, fps, estimated }, slowdown) {
   const offset = offsets.video
   delayMs = correctedDelay(delayMs, offset)
   const tone = frequency.selectedOptions[0].text
@@ -138,9 +138,6 @@ function showResult({ delayMs, count, fps, estimated, autoRange }, slowdown) {
       ? ' · 1/' + slowdown + ' speed · ' + formatFps(fps * slowdown) + ' effective'
       : ' · ' + (1000 / fps).toFixed(2) + ' ms per frame')
     : 'Frame rate unavailable'
-  $('#autoRange').hidden = !autoRange
-  $('#autoRange').textContent = autoRange
-    ? 'Auto · Matches from ' + autoRange.start.toFixed(2) + ' to ' + autoRange.end.toFixed(2) + ' s' : ''
   $('#advice').textContent = adjustment(delayMs)
   openDialog($('#result'))
 }
@@ -392,6 +389,59 @@ preview.addEventListener('resize', showSampleBox)
 new ResizeObserver(showSampleBox).observe(viewer)
 showSampleBox()
 
+function formatBitrate(bits) {
+  return (bits / 1e6).toFixed(2) + ' Mbps'
+}
+
+function showVideoDetails(file, clip, info) {
+  const dialog = $('#videoDetails')
+  const body = dialog.querySelector('.dialogBody')
+  body.replaceChildren()
+  function group(title, fields, privateFields = false) {
+    const rows = Object.entries(fields).filter(([, value]) => value != null && value !== '')
+    if (!rows.length) return
+    const section = document.createElement(privateFields ? 'details' : 'section')
+    const heading = document.createElement(privateFields ? 'summary' : 'h3')
+    heading.textContent = title
+    const list = document.createElement('dl')
+    for (const [name, value] of rows) {
+      const row = document.createElement('div')
+      const label = document.createElement('dt')
+      const content = document.createElement('dd')
+      label.textContent = name
+      content.textContent = value
+      row.append(label, content)
+      list.append(row)
+    }
+    section.append(heading, list)
+    body.append(section)
+  }
+  const { details, bitrate, fps } = info
+  group('File', {
+    Filename: file.name, 'File size': (file.size / 1e6).toFixed(2) + ' MB',
+    Container: info.container ?? file.type, 'Major brand': info.brand,
+    'Format profile': { qt: 'QuickTime', mp42: 'Base Media / Version 2', isom: 'Base Media' }[info.brand],
+    'Writing library': info.writingLibrary || 'Not reported', Created: details?.created,
+    Duration: Number.isFinite(clip.duration) ? clip.duration.toFixed(3) + ' s' : undefined,
+    'Overall bitrate': clip.duration > 0 && Number.isFinite(clip.duration) ? formatBitrate(file.size * 8 / clip.duration) : undefined
+  })
+  group('Video', {
+    Codec: info.codec, Resolution: $('#clipSize').textContent,
+    'Displayed size': clip.videoWidth + ' × ' + clip.videoHeight,
+    'Average rate': fps && formatFps(fps), 'Video bitrate': bitrate && formatBitrate(bitrate), ...details?.video
+  })
+  group('Audio', details?.audio ?? {})
+  const apple = new Map(), other = new Map(), sensitive = new Map()
+  for (const [key, value] of details?.tags ?? []) {
+    const target = /location|identifier|uuid|gps|serial/i.test(key) ? sensitive : key.startsWith('com.apple.') ? apple : other
+    target.set(key.replace(/^com\.apple\.quicktime\./, '').replace(/[._-]/g, ' '), value)
+  }
+  group('Apple QuickTime', Object.fromEntries(apple))
+  group('Extended metadata', Object.fromEntries(other))
+  group('Location and identifiers', Object.fromEntries(sensitive), true)
+  openDialog(dialog)
+}
+
 function setupAreaEditor() {
   const surface = $('#areaSurface')
   const image = $('#areaImage')
@@ -399,15 +449,20 @@ function setupAreaEditor() {
   const inputs = { width: $('#areaWidth'), height: $('#areaHeight') }
   const clip = $('#areaVideo')
   const clipFps = $('#clipFps')
+  let metadata
+  $('#viewDetails').onclick = () => {
+    clip.pause()
+    showVideoDetails(reviewFile, clip, metadata)
+  }
+  $('#closeDetails').onclick = () => $('#videoDetails').close()
+  $('#videoDetails').onclose = () => $('#videoDetails .dialogBody').replaceChildren()
   const position = $('#clipPosition')
   const clipSpeed = $('#clipSpeed')
-  const autoSection = $('#autoSection')
   const play = $('#playClip')
   const apply = $('#applyArea')
   let draft, drag, focus, crop, editingPreview, sourceWidth, sourceHeight
   let reviewFile, clipUrl, findingEnd
   let imported = false, importRegion
-  let section
   const fullFrame = { x: 0, y: 0, width: 1, height: 1 }
 
   function selectBox(isPreview) {
@@ -506,7 +561,7 @@ function setupAreaEditor() {
     focus = previewFocus
     $('.areaModes').hidden = $('#previewCrop').hidden = imported
     $('#defaultArea').hidden = imported
-    $('#clipInfo').hidden = !imported
+    $('#clipInfo').hidden = $('#viewDetails').hidden = !imported
     $('#fullArea').textContent = imported ? 'Full frame' : 'Full preview'
     selectBox(false)
     areaDialog.returnValue = ''
@@ -514,44 +569,10 @@ function setupAreaEditor() {
     areaDialog.scrollTop = 0
     render(imported ? importRegion : region)
   }
-  function updateSection() {
-    const slow = imported && clipSpeed.value !== '1'
-    $('#slowSection').hidden = !slow
-    $('#manualSection').hidden = autoSection.checked
-    $('#autoHelp').hidden = !autoSection.checked
-    $('#areaNote').hidden = slow
-    if (!imported || position.disabled) return
-    const end = section.end ?? Number(position.max)
-    $('#sectionTimes').textContent = section.start.toFixed(2) + ' – ' + end.toFixed(2) + ' s'
-    updateMarks()
-    $('#areaNote').textContent = 'Use Normal for real-time originals. For iPhone Slo-mo exports, choose the slower clip speed above.'
-  }
-  clipSpeed.onchange = updateSection
-  autoSection.onchange = updateSection
-  $('#markStart').onclick = () => {
-    clip.pause()
-    section.start = position.valueAsNumber
-    updateSection()
-  }
-  $('#markEnd').onclick = () => {
-    clip.pause()
-    section.end = position.valueAsNumber
-    updateSection()
-  }
-  $('#resetSection').onclick = () => {
-    section = { start: 0 }
-    updateSection()
-  }
-  function updateMarks() {
-    if ($('#slowSection').hidden) return
-    $('#markStart').disabled = position.valueAsNumber >= (section.end ?? Number(position.max))
-    $('#markEnd').disabled = position.valueAsNumber <= section.start
-  }
   function updateClipTime() {
     const elapsed = position.valueAsNumber.toFixed(3)
     $('#clipTime').textContent = elapsed + ' / ' + Number(position.max).toFixed(2) + ' s'
     position.setAttribute('aria-valuetext', elapsed + ' seconds')
-    updateMarks()
   }
   function updateDuration() {
     if (!reviewFile || !Number.isFinite(clip.duration) || clip.duration <= 0) return
@@ -562,7 +583,6 @@ function setupAreaEditor() {
     }
     position.max = clip.duration
     position.disabled = false
-    updateSection()
     updateClipTime()
   }
   clip.ondurationchange = updateDuration
@@ -571,10 +591,10 @@ function setupAreaEditor() {
     sourceWidth = clip.videoWidth
     sourceHeight = clip.videoHeight
     if (!sourceWidth || !sourceHeight) return clip.onerror()
-    if (imported && !$('#clipSize').textContent) $('#clipSize').textContent = sourceWidth + ' W × ' + sourceHeight + ' H'
+    if (imported && !$('#clipSize').textContent) $('#clipSize').textContent = sourceWidth + ' × ' + sourceHeight
     render(imported ? importRegion : region)
     play.disabled = apply.disabled = false
-    $('#areaNote').textContent = 'Scrub to a flash. The whole clip is analyzed.'
+    $('#areaNote').textContent = imported ? 'Syncit uses the video’s frame timestamps automatically.' : 'Scrub to a flash. The whole clip is analyzed.'
     // MediaRecorder WebM files may omit duration until a seek reaches the end.
     findingEnd = clip.duration === Infinity
     if (findingEnd) clip.currentTime = 1e9
@@ -625,32 +645,32 @@ function setupAreaEditor() {
     $('#conversionWarning').hidden = true
     importRegion = options.importRegion ?? fullFrame
     if (imported) {
+      $('#viewDetails').disabled = true
+      $('#clipBitrate').textContent = ''
       $('#clipSize').textContent = ''
       $('#clipFormat').textContent = 'Reading video format…'
       clipFps.textContent = ''
       fileVideoInfo(file).catch(() => ({})).then(info => {
         if (reviewFile !== file) return
+        metadata = info
+        $('#viewDetails').disabled = false
         const { container, codec, fps, width, height } = info
         $('#conversionWarning').hidden = !likelyConvertedSloMo(info, navigator.userAgent)
-        if (width && height) $('#clipSize').textContent = width + ' W × ' + height + ' H'
+        if (width && height) $('#clipSize').textContent = width + ' × ' + height
         const extension = file.name?.match(/\.(mov|mp4|m4v|webm|mkv|avi)$/i)?.[1].toUpperCase()
         $('#clipFormat').textContent = [container ?? extension, codec].filter(Boolean).join(' · ')
         clipFps.textContent = fps ? formatFps(fps) + ' average' : 'Frame rate unavailable'
+        $('#clipBitrate').textContent = info.bitrate ? formatBitrate(info.bitrate) : ''
       })
     }
-    autoSection.checked = options.section?.auto ?? true
-    section = { start: options.section?.start ?? 0, end: options.section?.end }
-    $('#sectionWarning').hidden = !options.warning
-    $('#sectionWarning').textContent = options.warning ?? ''
     clipSpeed.value = String(options.slowdown ?? 1)
-    $('#speedRow').hidden = false
+    $('#speedRow').hidden = imported
     sourceWidth = 640
     sourceHeight = 360
     image.hidden = true
     clip.hidden = $('#clipControls').hidden = false
     position.value = 0
     position.disabled = play.disabled = apply.disabled = true
-    updateSection()
     $('#clipTime').textContent = ''
     $('#areaNote').textContent = 'Loading preview…'
     apply.textContent = 'Start analysis'
@@ -700,21 +720,20 @@ function setupAreaEditor() {
     image.width = 0
     if (!reviewFile) return
     const file = reviewFile
-    const slowdown = Number(clipSpeed.value)
+    const slowdown = imported ? 1 : Number(clipSpeed.value)
     const options = { imported, slowdown }
     if (imported) options.importRegion = importRegion
-    if (imported && slowdown > 1) {
-      options.section = autoSection.checked ? { auto: true, start: 0 } : { ...section, auto: false }
-    }
     imported = false
     reviewFile = null
+    metadata = null
+    $('#videoDetails').close()
     $('#conversionWarning').hidden = true
     findingEnd = false
     clip.pause()
     clip.removeAttribute('src')
     clip.load()
     URL.revokeObjectURL(clipUrl)
-    clip.hidden = $('#clipControls').hidden = $('#speedRow').hidden = $('#slowSection').hidden = true
+    clip.hidden = $('#clipControls').hidden = $('#speedRow').hidden = true
     $('#areaNote').hidden = false
     image.hidden = apply.disabled = false
     apply.textContent = 'Apply changes'
@@ -734,7 +753,7 @@ function error(message, camera = false) {
 }
 
 async function processVideo(file, options) {
-  const { imported, slowdown, section } = options
+  const { imported, slowdown } = options
   const session = current = new AbortController()
   session.file = file
   session.options = options
@@ -743,7 +762,7 @@ async function processVideo(file, options) {
     const result = await analyze(file, $('#scan'), session.signal, (progress, fps) => {
       if (fps) $('#activity').textContent = 'Analyzing ' + formatFps(fps) + ' video…'
       $('progress').value = progress
-    }, frequency.value, imported ? options.importRegion : detectionRegion, sensitivity, slowdown, section)
+    }, frequency.value, imported ? options.importRegion : detectionRegion, sensitivity, slowdown)
     if (!session.signal.aborted) {
       state('idle')
       showResult(result, slowdown)
@@ -751,10 +770,6 @@ async function processVideo(file, options) {
   } catch (e) {
     if (!session.signal.aborted) {
       state('idle')
-      if (e.cause === 'no-steady-section') {
-        reviewVideo(file, { ...options, section: { auto: false }, warning: e.message })
-        return
-      }
       error(e.message)
     }
   } finally {
