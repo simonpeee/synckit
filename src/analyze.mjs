@@ -1,13 +1,13 @@
-import { detectFlashes, detectTones, matchPulses, measure, median } from './detector.mjs?v=0.38'
+import { detectTones, measure, median } from './detector.mjs'
 import { audioStart } from './timing.mjs'
-import { extractAudio, decodePackets } from './audio-track.mjs?v=0.29'
-import { videoTrack, decodeFrames } from './video-track.mjs?v=0.40'
+import { extractAudio, decodePackets } from './audio-track.mjs'
+import { videoTrack, decodeFrames } from './video-track.mjs'
 
 // A 30-second recording can have an eight-times-longer presentation timeline.
 export const maxPlaybackSeconds = 240
 export const durationError = 'Trim the video to four minutes of playback or less.'
 
-export async function decodeTones(file, signal, frequency = 1000, sensitivity, minimumDb, buffer, slowdown = 1, section) {
+export async function decodeTones(file, signal, frequency = 1000, sensitivity, minimumDb, buffer, slowdown = 1) {
   const bytes = buffer ?? await file.arrayBuffer()
   const { offsetMs, trackMs, missing } = audioStart(bytes)
   if (missing) throw Error('This video has no audio track. Enable the microphone and record again, or import the original video with sound.')
@@ -41,12 +41,6 @@ export async function decodeTones(file, signal, frequency = 1000, sensitivity, m
   if (signal?.aborted) throw signal.reason
   samples ??= audio.getChannelData(0)
   rate ??= audio.sampleRate
-  if (section) {
-    const first = Math.max(0, Math.floor((section.start - start / 1000) * rate))
-    const end = section.end == null ? samples.length : Math.max(0, Math.ceil((section.end - start / 1000) * rate))
-    samples = samples.subarray(first, end)
-    start += first * 1000 / rate
-  }
   return clipTones(samples, rate, frequency, sensitivity, minimumDb, slowdown).map(ms => ms + start)
 }
 
@@ -139,87 +133,17 @@ function readFrames(video, signal, onProgress, region, fps) {
   })
 }
 
-// The same repeating test pattern has longer gaps in the slow part of an
-// export. Require two consecutive steady gaps, confirmed on both clocks.
-export function slowMotionRun(flashes, tones, widths) {
-  let best
-  for (let first = 0; first + 2 < flashes.length;) {
-    const period = flashes[first + 1] - flashes[first]
-    const tolerance = Math.max(25, period * .05)
-    let last = first + 1
-    while (last + 1 < flashes.length &&
-      Math.abs(flashes[last + 1] - flashes[last] - period) <= tolerance) last++
-    if (last === first + 1) {
-      first++
-      continue
-    }
-    const run = flashes.slice(first, last + 1)
-    const match = matchPulses(run, tones)
-    if (match && match.count >= 3 && match.count >= run.length * .6) {
-      const pairs = match.pairs
-      const steady = pairs.every((pair, i) => {
-        if (!i) return true
-        const prev = pairs[i - 1]
-        const beats = Math.round((pair.flash - prev.flash) / period)
-        return Math.abs(pair.tone - prev.tone - beats * period) <= tolerance * beats
-      })
-      if (steady && (!best || period > best.period + tolerance ||
-        (Math.abs(period - best.period) <= tolerance && match.count > best.count))) {
-        best = { ...match, period }
-      }
-    }
-    first = last
-  }
-  if (best || !widths) return best
-
-  // Some test patterns vary the gap between flashes. In a steady slow
-  // section the flashes still have similar widths and audio offsets.
-  for (let first = 0; first + 2 < flashes.length; first++) {
-    let last = first + 1
-    while (last < widths.length && Math.abs(widths[last] - widths[first]) <= widths[first] * .2) last++
-    if (last - first < 3) continue
-    const match = matchPulses(flashes.slice(first, last), tones)
-    if (!match || match.count < 3 || match.count < (last - first) * .8) continue
-    const delays = match.pairs.map(pair => pair.delay)
-    if (Math.max(...delays) - Math.min(...delays) > 20) continue
-    const width = median(widths.slice(first, last))
-    if (!best || width > best.width * 1.2 || (width >= best.width * .8 && match.count > best.count)) {
-      best = { ...match, width }
-    }
-    first = last - 1
-  }
-  return best
-}
-
-export function measureVideo(frames, tones, sensitivity, slowdown = 1, section) {
-  if (section) {
-    const startMs = section.start * 1000
-    const endMs = (section.end ?? Infinity) * 1000
-    frames = frames.filter(frame => frame.timeMs >= startMs && frame.timeMs < endMs)
-    tones = tones.filter(ms => ms >= startMs && ms < endMs)
-  }
+export function measureVideo(frames, tones, sensitivity, slowdown = 1) {
   // Restore both clocks before filtering pulse widths and pairing onsets.
   if (slowdown === 1) return measure(frames, tones, sensitivity)
   const corrected = frames.map(({ timeMs, light }) => ({ timeMs: timeMs / slowdown, light }))
   const onsets = tones.map(ms => ms / slowdown)
   // A short real-world flash can span many frames in a slow-motion export.
   const minimumMs = Math.max(30, 65 / slowdown)
-  if (!section?.auto) return measure(corrected, onsets, sensitivity, minimumMs)
-  const widths = []
-  const flashes = detectFlashes(corrected, sensitivity, minimumMs, widths)
-  const run = slowMotionRun(flashes, onsets, widths)
-  if (!run) throw new Error('No steady section found. Check clip speed and mark a section with at least three flash and tone pairs.', { cause: 'no-steady-section' })
-  const first = run.pairs[0], last = run.pairs.at(-1)
-  return {
-    delayMs: run.delayMs, count: run.count,
-    autoRange: {
-      start: Math.min(first.flash, first.tone) * slowdown / 1000,
-      end: Math.max(last.flash, last.tone) * slowdown / 1000
-    }
-  }
+  return measure(corrected, onsets, sensitivity, minimumMs)
 }
 
-export async function analyze(file, video, signal, onProgress, frequency = 1000, region = defaultRegion, sensitivity = {}, slowdown = 1, section) {
+export async function analyze(file, video, signal, onProgress, frequency = 1000, region = defaultRegion, sensitivity = {}, slowdown = 1) {
   if (!video.requestVideoFrameCallback) throw Error('Video analysis needs a newer browser. Try an updated version of Safari.')
   if (!file.size || file.size > 120 * 1024 * 1024) throw Error('Choose a nonempty video up to 120 MB.')
   const url = URL.createObjectURL(file)
@@ -246,18 +170,20 @@ export async function analyze(file, video, signal, onProgress, frequency = 1000,
     // Audio decoding may detach bytes, so finish reading compressed video first.
     const [frames, tones] = await Promise.all([
       decoded ?? readFrames(video, local.signal, onProgress, region, fps),
-      decodeTones(file, local.signal, frequency, sensitivity.tone, sensitivity.minimumDb, bytes, slowdown, section)
+      decodeTones(file, local.signal, frequency, sensitivity.tone, sensitivity.minimumDb, bytes, slowdown)
     ])
-    const result = measureVideo(frames, tones, sensitivity.flash, slowdown, section)
+    const result = measureVideo(frames, tones, sensitivity.flash, slowdown)
     if (fps) return { ...result, fps, estimated: false }
     const intervals = frames.slice(1).map((frame, i) => frame.timeMs - frames[i].timeMs)
     return { ...result, fps: 1000 / median(intervals.filter(ms => ms > 0)), estimated: true }
   } finally {
     signal.removeEventListener('abort', stop)
     stop()
-    video.playbackRate = 1
-    video.removeAttribute('src')
-    video.load()
+    if (video.src === url) {
+      video.playbackRate = 1
+      video.removeAttribute('src')
+      video.load()
+    }
     URL.revokeObjectURL(url)
   }
 }

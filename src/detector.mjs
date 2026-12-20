@@ -15,7 +15,7 @@ function thresholdScale(sensitivity) {
 }
 
 // Use the presentation timestamp of the first bright frame, as shown in the recording.
-export function detectFlashes(frames, sensitivity = 50, minimumMs = 65, widths) {
+export function detectFlashes(frames, sensitivity = 50, minimumMs = 65) {
   if (frames.length < 10) return []
   const light = frames.map(frame => frame.light)
   const dark = percentile(light, 0.25)
@@ -32,10 +32,7 @@ export function detectFlashes(frames, sensitivity = 50, minimumMs = 65, widths) 
     }
     if (start !== null && light <= dark + rise * .64) {
       const width = timeMs - start
-      if (width >= minimumMs && width <= 360) {
-        flashes.push(start)
-        widths?.push(width)
-      }
+      if (width >= minimumMs && width <= 360) flashes.push(start)
       start = null
     }
   }

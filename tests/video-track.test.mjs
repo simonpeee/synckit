@@ -5,7 +5,7 @@ import { formatVideoDetails } from '../src/metadata.mjs'
 import { videoTrack, decodeFrames, fileVideoInfo, likelyConvertedSloMo } from '../src/video-track.mjs'
 import { measure } from '../src/detector.mjs'
 import { correctedDelay } from '../src/live.mjs'
-import { clipTones, measureVideo, maxPlaybackSeconds, slowMotionRun } from '../src/analyze.mjs'
+import { analyze, clipTones, measureVideo, maxPlaybackSeconds } from '../src/analyze.mjs'
 
 const reference = readFileSync(new URL('../assets/sync-test.mp4', import.meta.url))
 
@@ -66,10 +66,25 @@ test('video rate comes from the picture track independently of audio timing', ()
   assert.equal(videoTrack(bytes.slice(0, 16)), undefined)
 })
 
-test('240 fps decoding keeps each presentation timestamp and releases frames', async t => {
-  const bytes = Uint8Array.from(reference).buffer
-  const { table, reader, scale } = videoTrack(bytes)
-  new DataView(bytes).setUint32(reader.box(table, 'stts').start + 12, scale / 240)
+test('a cancelled file read leaves the next video source and playback rate intact', async () => {
+  const file = new Blob([reference])
+  const controller = new AbortController()
+  const video = {
+    requestVideoFrameCallback() {},
+    removeAttribute(name) { delete this[name] },
+    load() { this.loaded = true }
+  }
+  const pending = analyze(file, video, controller.signal, () => {})
+  controller.abort()
+  video.src = 'blob:next'
+  video.playbackRate = .25
+  await assert.rejects(pending, { name: 'AbortError' })
+  assert.equal(video.src, 'blob:next')
+  assert.equal(video.playbackRate, .25)
+  assert.equal(video.loaded, undefined)
+})
+
+async function decodeTestFrames(t, bytes) {
   let released = 0
   globalThis.EncodedVideoChunk = class {
     constructor({ timestamp }) { this.timestamp = timestamp }
@@ -88,49 +103,31 @@ test('240 fps decoding keeps each presentation timestamp and releases frames', a
   })
   const info = videoTrack(bytes)
   const frames = await decodeFrames(bytes, info, new AbortController().signal, () => 42, () => {})
-  assert.equal(frames.length, info.count)
   assert.equal(released, info.count)
+  return frames
+}
+
+test('direct decoding includes the trim start and excludes the end in movie time', async t => {
+  const bytes = Uint8Array.from(reference).buffer
+  const { reader, track, scale } = videoTrack(bytes)
+  const edit = reader.box(reader.box(track, 'edts'), 'elst')
+  const view = new DataView(bytes)
+  view.setUint32(edit.start + 8, 500)
+  view.setInt32(edit.start + 12, scale)
+  const frames = await decodeTestFrames(t, bytes)
+  assert.equal(frames.length, 15)
+  assert.equal(frames[0].timeMs, 0)
+  assert.equal(frames.at(-1).timeMs, 466.667)
+})
+
+test('240 fps decoding keeps each presentation timestamp and releases frames', async t => {
+  const bytes = Uint8Array.from(reference).buffer
+  const { table, reader, scale, count } = videoTrack(bytes)
+  new DataView(bytes).setUint32(reader.box(table, 'stts').start + 12, scale / 240)
+  const frames = await decodeTestFrames(t, bytes)
+  assert.equal(frames.length, count)
   assert.equal(frames[1].timeMs - frames[0].timeMs, 4.167)
   assert.equal(frames[240].timeMs - frames[0].timeMs, 1000)
-})
-
-test('iPhone slomo_240.MOV pattern retains short flashes with uneven spacing and skips the ends', () => {
-  // Onsets and widths in playback frames from the 30 fps portrait export.
-  const pulses = [[16, 3], [123, 16], [319, 14], [553, 16], [739, 14], [937, 5], [976, 3]]
-  const frames = Array.from({ length: 994 }, (_, i) => ({
-    timeMs: i * 1000 / 30,
-    light: pulses.some(([start, width]) => i >= start && i < start + width) ? 200 : 100
-  }))
-  const tones = [485, 4080, 10580, 18420, 24595, 31345, 32500]
-  const result = measureVideo(frames, tones, 50, 8, { start: 0, auto: true })
-  assert.equal(result.count, 4)
-  assert.equal(result.delayMs, -5)
-  assert.equal(result.autoRange.start, 4.08)
-  assert.ok(Math.abs(result.autoRange.end - 24.633) < .001)
-  assert.deepEqual(measureVideo(frames, tones, 50, 8, { start: 3, end: 27 }), { count: 4, delayMs: -5 })
-})
-
-test('irregular spacing alone cannot confirm a slow section with changing widths or delays', () => {
-  const flashes = [100, 850, 1800, 2600]
-  assert.equal(slowMotionRun(flashes, flashes, [40, 60, 85, 110]), undefined)
-  assert.equal(slowMotionRun(flashes, [100, 875, 1800, 2625], [65, 65, 65, 65]), undefined)
-})
-
-test('automatic timing selects steady slow pairs over longer runs of fast bookends', () => {
-  const flashes = [100, 350, 600, 850, 1100, 1710, 2700, 3700, 4710, 5410, 5660, 5910, 6160, 6410]
-  const tones = flashes.map((ms, i) => ms + (i >= 5 && i <= 8 ? -75 : -20))
-  const result = slowMotionRun(flashes, tones)
-  assert.equal(result.count, 4)
-  assert.equal(result.delayMs, -75)
-  assert.equal(result.pairs[0].flash, 1710)
-  assert.equal(result.pairs.at(-1).flash, 4710)
-})
-
-test('automatic timing requires three matches with steady flash and tone spacing', () => {
-  assert.equal(slowMotionRun([100, 1100], [175, 1175]), undefined)
-  assert.equal(slowMotionRun([100, 600, 1400, 2400], [175, 675, 1475, 2475]), undefined)
-  assert.equal(slowMotionRun([100, 600, 1100], [175, 710, 1175]), undefined)
-  assert.throws(() => measureVideo([], [], 50, 4, { auto: true, start: 0 }), /No steady section/)
 })
 
 for (const fps of [120, 240]) {
@@ -158,12 +155,6 @@ for (const fps of [120, 240]) {
     }))
     const tones = Array.from({ length: 10 }, (_, i) => (575 + i * 1000) * slowdown)
     assert.deepEqual(measureVideo(frames, tones, 50, slowdown), { delayMs: 75, count: 10 })
-    const auto = measureVideo(frames, tones, 50, slowdown, { auto: true, start: 0 })
-    assert.equal(auto.count, 10)
-    assert.equal(auto.delayMs, 75)
-    assert.deepEqual(auto.autoRange, { start: .5 * slowdown, end: 9.575 * slowdown })
-    const section = { start: 2 * slowdown, end: 7 * slowdown }
-    assert.deepEqual(measureVideo(frames, tones, 50, slowdown, section), { delayMs: 75, count: 5 })
   })
 
   test(fps + ' fps flash timing preserves a 75 ms delay before calibration', () => {

@@ -1,5 +1,5 @@
 import { mp4Reader } from './timing.mjs'
-import { readChunks } from './audio-track.mjs?v=0.29'
+import { readChunks } from './audio-track.mjs'
 import { readMetadata } from './metadata.mjs'
 
 const codecs = {
@@ -147,10 +147,19 @@ function sampleTimes(bytes, info) {
   const view = new DataView(bytes)
   const edits = box(box(track, 'edts'), 'elst')
   let time = 0
+  let endUs = Infinity
   if (edits) {
+    const header = box(reader.movie, 'mvhd')
+    if (!header || view.getUint8(edits.start) > 1) return
     const wide = view.getUint8(edits.start) === 1
     const at = edits.start + (wide ? 16 : 12)
+    if (at + (wide ? 12 : 8) > edits.end) return
     if (u32(edits.start + 4) !== 1 || u32(at + (wide ? 8 : 4)) !== 65536) return
+    // Edit duration uses movie ticks, while the start uses media ticks.
+    const movieScale = u32(reader.field(header))
+    const duration = wide ? reader.u64(edits.start + 8) : u32(edits.start + 8)
+    if (!movieScale || !duration || !Number.isSafeInteger(duration)) return
+    endUs = Math.round(duration * 1e6 / movieScale)
     time = -(wide ? Number(view.getBigInt64(at)) : view.getInt32(at))
     if (time > 0) return
   }
@@ -175,7 +184,7 @@ function sampleTimes(bytes, info) {
     }
     if (index !== count) return
   }
-  return timestamps.map(ticks => Math.round(ticks * 1e6 / scale))
+  return { timestamps: timestamps.map(ticks => Math.round(ticks * 1e6 / scale)), endUs }
 }
 
 // Decode in bounded batches without waiting for a display refresh per sample.
@@ -192,8 +201,9 @@ export async function decodeFrames(bytes, info, signal, sampleLight, progress) {
   const turns = b === 1 ? 1 : a === -1 ? 2 : b === -1 ? 3 : 0
   const config = decoderConfig(bytes, info)
   if (!config || !(await VideoDecoder.isConfigSupported(config)).supported || signal.aborted) return
-  const timestamps = sampleTimes(bytes, info)
-  if (!timestamps) return
+  const timing = sampleTimes(bytes, info)
+  if (!timing) return
+  const { timestamps, endUs } = timing
   const keys = box(table, 'stss')
   const packets = []
   let key = 0
@@ -206,14 +216,17 @@ export async function decodeFrames(bytes, info, signal, sampleLight, progress) {
   })
   if (packets.length !== count) return
   const frames = []
+  let decoded = 0
   let failure
   let lastFrame = performance.now()
   const decoder = new VideoDecoder({
     output(frame) {
       try {
         lastFrame = performance.now()
+        decoded++
+        if (decoded % 12 === 0) progress(decoded / count)
+        if (frame.timestamp < 0 || frame.timestamp >= endUs) return
         frames.push({ timeMs: frame.timestamp / 1000, light: sampleLight(frame, turns) })
-        if (frames.length % 12 === 0) progress(frames.length / count)
       } catch (error) { failure = error }
       finally { frame.close() }
     },
@@ -234,8 +247,8 @@ export async function decodeFrames(bytes, info, signal, sampleLight, progress) {
       decoder.decode(new EncodedVideoChunk(packet))
     }
     await decoder.flush()
-    if (!failure && frames.length === count) {
-      return frames.filter(frame => frame.timeMs >= 0).sort((a, b) => a.timeMs - b.timeMs)
+    if (!failure && decoded === count) {
+      return frames.sort((a, b) => a.timeMs - b.timeMs)
     }
   } finally {
     clearInterval(watchdog)
