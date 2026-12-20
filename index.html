@@ -18,7 +18,7 @@
     applyAppearance()
     systemDark.addEventListener('change', applyAppearance)
   </script>
-  <link rel="stylesheet" href="src/style.css?v=0.45">
+  <link rel="stylesheet" href="src/style.css?v=0.47">
   <script type="module" src="src/app.mjs?v=0.45"></script>
 </head>
 <body>
@@ -41,7 +41,7 @@
 
   <header>
     <div class="bar">
-      <h1 class="brand"><svg><use href="#logo"/></svg><span>Syncit <small class="version">v0.45</small></span></h1>
+      <h1 class="brand"><svg><use href="#logo"/></svg><span>Syncit <small class="version">v0.47</small></span></h1>
       <nav aria-label="Tools">
         <label class="appearance" title="Appearance">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 0 0 18Z"/></svg>
@@ -256,7 +256,6 @@
     <div id="detectionTools">
       <div class="areaTools">
         <button id="defaultArea">Default</button>
-        <button id="viewDetails" aria-haspopup="dialog" hidden>Video details</button>
         <button id="fullArea">Full preview</button>
       </div>
       <label class="dimension">Width <input type="range" id="areaWidth" min="5" max="100"><output for="areaWidth"></output></label>
@@ -272,6 +271,10 @@
     <div id="clipInfo" hidden>
       <div><span id="clipFormat"></span><span id="clipSize"></span></div>
       <span id="clipFps" class="fine"></span><span id="clipBitrate" class="fine"></span>
+      <button id="viewDetails" aria-haspopup="dialog" hidden>
+        Video details
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
     </div>
     <label id="speedRow" class="dimension" hidden>Clip speed
       <select id="clipSpeed">

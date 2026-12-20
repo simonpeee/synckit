@@ -15,8 +15,6 @@ FILES = {
     '/assets/sync-test-2000.mp4': 'video/mp4',
     '/assets/theater.svg': 'image/svg+xml',
     '/src/style.css': 'text/css',
-    **{f'/src/{module}.mjs': 'text/javascript'
-       for module in ('app', 'analyze', 'audio-track', 'video-track', 'metadata', 'detector', 'timing', 'live', 'mic-worklet')},
 }
 
 
@@ -28,10 +26,17 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path == '/':
             path = '/index.html'
-        if path not in FILES:
+        content_type = FILES.get(path)
+        asset = ROOT / path[1:]
+        # Discover browser modules on each request without exposing other files.
+        if re.fullmatch(r'/src/[A-Za-z0-9_-][A-Za-z0-9_.-]*\.mjs', path):
+            asset = asset.resolve()
+            if asset.parent == ROOT / 'src' and asset.suffix == '.mjs':
+                content_type = 'text/javascript'
+        if not content_type or not asset.is_file():
             self.send_error(404)
             return
-        data = (ROOT / path[1:]).read_bytes()
+        data = asset.read_bytes()
         # Safari may request just a few bytes to probe an MP4 before playback.
         request = re.fullmatch(r'bytes=([0-9]{1,16})-([0-9]{0,16})', self.headers.get('Range', ''))
         if request:
@@ -47,7 +52,7 @@ class Handler(BaseHTTPRequestHandler):
             data = data[start:end + 1]
         else:
             self.send_response(200)
-        self.send_header('Content-Type', FILES[path])
+        self.send_header('Content-Type', content_type)
         if path.endswith(('.html', '.mjs', '.css')):
             self.send_header('Cache-Control', 'no-cache')
         self.send_header('Content-Length', str(len(data)))

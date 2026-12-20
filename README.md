@@ -12,6 +12,8 @@ Update the version beside Syncit in `index.html` once per requested change. Incr
 
 ## Run locally
 
+`serve.py` picks up new browser modules directly under `src/` on each request. Refresh the browser after adding a module. Keep private files and test fixtures outside this public module directory.
+
 Use Python 3.10 or later. No packages or build step are required.
 
 ```sh
