@@ -1,7 +1,12 @@
 :root {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
   color: #191928;
-  background: #f7f7fb;
+  --page: #f7f7fb;
+  --bar-height: 78px;
+  --header-height: calc(var(--bar-height) + env(safe-area-inset-top, 0px) + 1px);
+  scroll-padding-top: var(--header-height);
+  /* Safari exposes the root background above the page during overscroll. */
+  background: var(--surface);
   --button: #6a1fe4;
   --purple: var(--button);
   --surface: #fff;
@@ -15,6 +20,12 @@
 }
 * { box-sizing: border-box }
 body, h1, p, h2, h3 { margin: 0 }
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding-top: var(--header-height);
+  background: var(--page);
+}
 [hidden], .symbols { display: none !important }
 svg {
   width: 21px;
@@ -45,16 +56,19 @@ button, a {
 button:active, a:active { transform: scale(.98) }
 :focus-visible { outline: 3px solid var(--purple); outline-offset: 4px }
 header {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 10;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
-  padding-top: env(safe-area-inset-top);
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
 }
 .bar, nav, .brand, footer, .actions, #reference { display: flex; align-items: center }
 .bar {
   max-width: 1080px;
   margin: auto;
   padding: 0 40px;
-  height: 78px;
+  height: var(--bar-height);
   justify-content: space-between;
 }
 .brand { gap: 10px; font-weight: 730; font-size: 25px; letter-spacing: -1.1px }
@@ -203,12 +217,13 @@ main:has([data-state="live"]) > .intro { display: none }
 #areaImage, #areaVideo { display: block; width: auto; max-width: 100%; max-height: 37vh; max-height: 37svh; pointer-events: none }
 #areaDialog:has(#areaVideo:not([hidden])) #areaHelp { margin: 6px 0 }
 #areaDialog:has(#areaVideo:not([hidden])) #areaSurface { margin-top: 8px }
-#areaVideo { max-height: clamp(160px, 90dvh - 484px, 37svh) }
+#areaVideo { max-height: clamp(160px, 90dvh - 528px, 37svh) }
 #clipControls { display: flex; align-items: center; gap: 8px; margin: 5px 0 0 -8px }
 #playClip { width: 44px; height: 44px; color: var(--purple) }
 #playClip:not(.playing) svg:last-child, #playClip.playing svg:first-child { display: none }
 #clipPosition { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--purple) }
 #clipTime { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--muted) }
+#clipSpeed { font: inherit; font-size: 16px; color: inherit; background: var(--track); border: 1px solid var(--border); border-radius: 10px; padding: 8px }
 #applyArea:disabled { opacity: .55 }
 #previewCrop {
   position: absolute; pointer-events: none; border: 2px solid #40ffdd;
@@ -347,6 +362,20 @@ dialog {
 body:has(dialog[open]) { overflow: hidden }
 dialog::backdrop { background: #14132780; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px) }
 dialog .close { position: absolute; top: 15px; right: 15px }
+.scrollDialog[open] { display: flex; flex-direction: column; overflow: hidden }
+.scrollDialog > h2 { margin-right: 46px; flex-shrink: 0 }
+.scrollDialog > :is(.primary, .secondary) { flex-shrink: 0 }
+.dialogBody { min-height: 0; overflow-y: auto; overscroll-behavior: contain }
+.dialogBody:focus-visible { outline-offset: -3px }
+.dialogBody > ol, .dialogBody li:first-child, #history-heading { margin-block: 0 }
+#entries:empty { display: none }
+@media (max-height: 480px) {
+  dialog.scrollDialog { padding-block: 18px }
+  .scrollDialog > h2 { margin-bottom: 12px }
+  .scrollDialog .close { top: 10px }
+  #history #summary { margin: 6px 0; font-size: 14px }
+  dialog.scrollDialog > :is(.primary, .secondary) { margin-top: 10px; height: 44px }
+}
 #report { width: min(520px, 100% - 24px); font-variant-numeric: tabular-nums }
 #report .reading { padding: 15px 0 }
 #matchDetails { border-block: 1px solid var(--border); margin-top: 16px }
@@ -377,7 +406,7 @@ dialog .primary, dialog .secondary { margin-top: 22px; height: 52px }
 .entry strong { font-size: 15px; text-align: right }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  background: #101018;
+  --page: #101018;
   color: #f5f4ff;
   --surface: #1d1d2b;
   --track: #292938;
@@ -408,7 +437,8 @@ dialog .primary, dialog .secondary { margin-top: 22px; height: 52px }
   nav button:hover, .clip:hover .round, .round:hover { color: var(--purple) }
 }
 @media (max-width: 650px) {
-  .bar { padding: 0 20px; height: 66px }
+  :root { --bar-height: 66px }
+  .bar { padding: 0 20px }
   .brand { font-size: 22px; gap: 8px }
   .brand svg { width: 30px; height: 30px }
   nav { gap: 17px }
@@ -467,13 +497,17 @@ dialog .primary, dialog .secondary { margin-top: 22px; height: 52px }
   [data-state="live"] #sensitivityButton span { display: inline }
 }
 @media (max-width: 650px) and (max-height: 740px) {
-  body:has([data-state="live"]) header { display: none }
+  :root { --bar-height: 54px }
   [data-state="live"] .actions { margin-top: 9px }
   [data-state="live"] .actions button { height: 48px }
 }
 /* Keep the TV and the graph visible together when the phone is turned sideways. */
 @media (orientation: landscape) and (min-width: 640px) and (max-height: 520px) {
-  body:has([data-state="live"]) :is(header, footer) { display: none }
+  :root { --bar-height: 46px }
+  .bar { padding: 0 16px }
+  .brand { font-size: 20px }
+  .brand svg { width: 26px; height: 26px }
+  body:has([data-state="live"]) footer { display: none }
   main:has([data-state="live"]) {
     margin: 10px auto 0;
     width: min(960px, 100% - 24px - 2 * max(env(safe-area-inset-left), env(safe-area-inset-right)));
@@ -493,7 +527,7 @@ dialog .primary, dialog .secondary { margin-top: 22px; height: 52px }
   [data-state="live"] .viewer {
     grid-area: 2 / 1;
     justify-self: center;
-    max-width: max(300px, (100svh - 134px - env(safe-area-inset-bottom)) * 16 / 9);
+    max-width: max(300px, (100svh - var(--header-height) - 134px - env(safe-area-inset-bottom)) * 16 / 9);
     --inset: 10px;
     border-radius: 17px;
   }
@@ -501,7 +535,7 @@ dialog .primary, dialog .secondary { margin-top: 22px; height: 52px }
   [data-state="live"] .actions button { height: 46px; font-size: 15px }
   #livePanel { grid-area: 1 / 2 / 4 / 3; margin: 0; padding: 5px 13px 12px }
   #liveValue { font-size: 19px }
-  #signalGraph { height: clamp(110px, 38svh, 186px) }
+  #signalGraph { height: clamp(100px, 38svh - var(--header-height), 186px) }
   .traceKey { padding-top: 8px; margin: 0 0 4px; font-size: 13px }
   #signals, #liveHint { font-size: 13px }
 }

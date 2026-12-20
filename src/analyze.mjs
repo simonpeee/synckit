@@ -1,7 +1,11 @@
 import { detectTones, measure, median } from './detector.mjs?v=0.2'
 import { audioStart } from './timing.mjs'
 import { extractAudio, decodePackets } from './audio-track.mjs?v=0.29'
-import { videoTrack, decodeFrames } from './video-track.mjs'
+import { videoTrack, decodeFrames } from './video-track.mjs?v=0.31'
+
+// A 30-second recording can have an eight-times-longer presentation timeline.
+export const maxPlaybackSeconds = 240
+export const durationError = 'Trim the video to four minutes of playback or less.'
 
 export async function decodeTones(file, signal, frequency = 1000, sensitivity, minimumDb, buffer) {
   const bytes = buffer ?? await file.arrayBuffer()
@@ -79,11 +83,14 @@ function readFrames(video, signal, onProgress, region, fps) {
     let callback
     let finished = false
     const speed = fps > 60 ? Math.max(.125, 30 / fps) : 1
-    const timeout = setTimeout(() => finish(Error('Video stalled. Keep this page open and try a shorter recording.')), 12000 + 30100 / speed)
+    let lastFrame = performance.now()
+    const watchdog = setInterval(() => {
+      if (performance.now() - lastFrame > 42000) finish(Error('Video stalled. Keep this page open and try a shorter recording.'))
+    }, 1000)
     function finish(error) {
       if (finished) return
       finished = true
-      clearTimeout(timeout)
+      clearInterval(watchdog)
       if (callback !== undefined) video.cancelVideoFrameCallback(callback)
       video.onended = video.onerror = video.onloadedmetadata = null
       signal.removeEventListener('abort', abort)
@@ -93,19 +100,18 @@ function readFrames(video, signal, onProgress, region, fps) {
     }
     const abort = () => finish(signal.reason)
     function sample(_, { mediaTime }) {
+      lastFrame = performance.now()
       // Presentation timestamps keep decoding speed and UI scheduling out of the measurement.
       frames.push({ timeMs: mediaTime * 1000, light: sampleLight() })
       onProgress(mediaTime / (Number.isFinite(video.duration) ? video.duration : 15))
-      if (mediaTime > 30.1) return finish(Error('Trim the video to 30 seconds or less.'))
+      if (mediaTime > maxPlaybackSeconds + .1) return finish(Error(durationError))
       callback = video.requestVideoFrameCallback(sample)
     }
     signal.addEventListener('abort', abort, { once: true })
     video.onended = () => finish()
     video.onerror = () => finish(Error('Cannot play this video. Try an H.264 MP4 with sound.'))
     video.onloadedmetadata = () => {
-      if (Number.isFinite(video.duration) && video.duration > 30.1) {
-        finish(Error('Trim the video to 30 seconds or less.'))
-      }
+      if (Number.isFinite(video.duration) && video.duration > maxPlaybackSeconds + .1) finish(Error(durationError))
     }
     video.playbackRate = speed
     callback = video.requestVideoFrameCallback(sample)
@@ -113,9 +119,16 @@ function readFrames(video, signal, onProgress, region, fps) {
   })
 }
 
-export async function analyze(file, video, signal, onProgress, frequency = 1000, region = defaultRegion, sensitivity = {}) {
+export function measureVideo(frames, tones, sensitivity, slowdown = 1) {
+  // Restore both clocks before filtering pulse widths and pairing onsets.
+  if (slowdown === 1) return measure(frames, tones, sensitivity)
+  return measure(frames.map(({ timeMs, light }) => ({ timeMs: timeMs / slowdown, light })),
+    tones.map(ms => ms / slowdown), sensitivity)
+}
+
+export async function analyze(file, video, signal, onProgress, frequency = 1000, region = defaultRegion, sensitivity = {}, slowdown = 1) {
   if (!video.requestVideoFrameCallback) throw Error('Video analysis needs a newer browser. Try an updated version of Safari.')
-  if (!file.size || file.size > 120 * 1024 * 1024) throw Error('Choose a nonempty video up to 120 MB and 30 seconds long.')
+  if (!file.size || file.size > 120 * 1024 * 1024) throw Error('Choose a nonempty video up to 120 MB.')
   const url = URL.createObjectURL(file)
   const local = new AbortController()
   const stop = () => local.abort()
@@ -129,7 +142,7 @@ export async function analyze(file, video, signal, onProgress, frequency = 1000,
     video.muted = true
     video.src = url
     let decoded
-    if (fps > 60) {
+    if (track && (fps > 60 || track.duration > 30 || slowdown > 1)) {
       try {
         decoded = await decodeFrames(bytes, track, local.signal, lightSampler(video, region), onProgress)
       } catch (error) {
@@ -142,7 +155,7 @@ export async function analyze(file, video, signal, onProgress, frequency = 1000,
       decoded ?? readFrames(video, local.signal, onProgress, region, fps),
       decodeTones(file, local.signal, frequency, sensitivity.tone, sensitivity.minimumDb, bytes)
     ])
-    const result = measure(frames, tones, sensitivity.flash)
+    const result = measureVideo(frames, tones, sensitivity.flash, slowdown)
     if (fps) return { ...result, fps, estimated: false }
     const intervals = frames.slice(1).map((frame, i) => frame.timeMs - frames[i].timeMs)
     return { ...result, fps: 1000 / median(intervals.filter(ms => ms > 0)), estimated: true }

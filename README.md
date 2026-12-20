@@ -93,9 +93,11 @@ Tap **Start recording** and capture at least three flashes. Stop manually or wai
 
 After recording or importing, **Detection Area** opens before analysis. Play the muted preview or drag the timeline to a flash. Drag the purple box over the flashing part of the screen and adjust its width and height. **Start analysis** saves the area and measures the entire clip from the beginning. Reopen **Detection Area** during analysis to revise the selection. Closing the preview without starting analysis discards the pending clip.
 
-For home theater measurements, use a recording of the actual screen and speakers. Imports are limited to 30 seconds and 120 MB.
+For home theater measurements, use a recording of the actual screen and speakers. Imports are limited to four minutes of playback and 120 MB.
 
-Import the original **120 fps** or **240 fps** MP4 or MOV with sound at normal speed. A slow-motion export can change the timeline and the measured delay. Video results show the file’s frame rate and milliseconds per frame. When track timing is unavailable, the rate is estimated from sampled frames and may be lower than the capture rate.
+Leave **Clip speed** on **Normal** for original 120 fps or 240 fps files that play in real time. For a 10-second recording that plays for 40 seconds, choose **¼ speed**. If it plays for 80 seconds, choose **⅛ speed**. This correction assumes the picture and sound were slowed equally throughout. For mixed speeds, export the original or trim to a constant-speed section.
+
+Video results show the file’s frame rate and, for slow motion, the effective capture rate. When track timing is unavailable, Syncit estimates the rate from sampled frames, which can understate the capture rate.
 
 For high frame rates Syncit decodes supported H.264 and HEVC tracks directly. When direct decoding is unavailable, it slows playback for sampling and keeps the original timestamps. This can take up to eight times the clip duration. The Video calibration offset applies to both recordings and imports independently of Live.
 

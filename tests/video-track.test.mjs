@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { videoTrack, decodeFrames } from '../src/video-track.mjs'
 import { measure } from '../src/detector.mjs'
 import { correctedDelay } from '../src/live.mjs'
+import { measureVideo, maxPlaybackSeconds } from '../src/analyze.mjs'
 
 const reference = readFileSync(new URL('../assets/sync-test.mp4', import.meta.url))
 
@@ -51,6 +52,18 @@ test('240 fps decoding keeps each presentation timestamp and releases frames', a
 })
 
 for (const fps of [120, 240]) {
+  test('10 seconds at ' + fps + ' fps exported at 30 fps restores real-time pulse widths and delay', () => {
+    const slowdown = fps / 30
+    const duration = 10 * slowdown
+    assert.ok(duration <= maxPlaybackSeconds)
+    const frames = Array.from({ length: duration * 30 }, (_, i) => ({
+      timeMs: i * 1000 / 30,
+      light: i % fps >= fps / 2 && i % fps < fps * .625 ? 240 : 10
+    }))
+    const tones = Array.from({ length: 10 }, (_, i) => (575 + i * 1000) * slowdown)
+    assert.deepEqual(measureVideo(frames, tones, 50, slowdown), { delayMs: 75, count: 10 })
+  })
+
   test(fps + ' fps flash timing preserves a 75 ms delay before calibration', () => {
     const frames = Array.from({ length: fps * 4 }, (_, i) => ({
       timeMs: i * 1000 / fps,

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f7f7fb">
+  <meta name="theme-color" content="#1d1d2b">
   <title>Syncit</title>
   <script>
     // Set the appearance before the first paint.
@@ -13,13 +13,13 @@
     function applyAppearance() {
       const dark = themeChoice === 'system' ? systemDark.matches : themeChoice === 'dark'
       document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-      document.querySelector('meta[name="theme-color"]').content = dark ? '#101018' : '#f7f7fb'
+      document.querySelector('meta[name="theme-color"]').content = dark ? '#1d1d2b' : '#ffffff'
     }
     applyAppearance()
     systemDark.addEventListener('change', applyAppearance)
   </script>
-  <link rel="stylesheet" href="src/style.css?v=0.30">
-  <script type="module" src="src/app.mjs?v=0.30"></script>
+  <link rel="stylesheet" href="src/style.css?v=0.34">
+  <script type="module" src="src/app.mjs?v=0.34"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -41,7 +41,7 @@
 
   <header>
     <div class="bar">
-      <h1 class="brand"><svg><use href="#logo"/></svg><span>Syncit <small class="version">v0.30</small></span></h1>
+      <h1 class="brand"><svg><use href="#logo"/></svg><span>Syncit <small class="version">v0.35</small></span></h1>
       <nav aria-label="Tools">
         <label class="appearance" title="Appearance">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 0 0 18Z"/></svg>
@@ -58,7 +58,7 @@
   </header>
 
   <main>
-    <p class="intro">Measure the delay between your screen and speakers.</p>
+    <p class="intro">Measure the delay between video and audio.</p>
     <section aria-label="Capture" id="capture" data-state="idle">
       <div class="settings">
         <div class="modes" role="group" aria-label="Measurement mode">
@@ -266,64 +266,78 @@
       </div>
       <label class="dimension">Zoom <input type="range" id="previewZoom" min="100" max="300" value="100"><output for="previewZoom"></output></label>
     </div>
+    <label id="speedRow" class="dimension" hidden>Clip speed
+      <select id="clipSpeed">
+        <option value="1">Normal</option>
+        <option value="2">½ speed</option>
+        <option value="4">¼ speed</option>
+        <option value="8">⅛ speed</option>
+      </select>
+    </label>
     <p class="fine" id="areaNote"></p>
     <button id="applyArea" class="primary">Apply changes</button>
   </dialog>
 
-  <dialog id="guide" aria-labelledby="guide-heading">
+  <dialog class="scrollDialog" id="guide" aria-labelledby="guide-heading">
     <h2 id="guide-heading">How to test sync</h2>
-    <ol>
-      <li><strong>Calibrate Live first.</strong>Clear the Calibration offset, set the tone to Any and choose 6 or 10 matches under Auto stop. Frame the point of contact in Detection Area. Tap Start live, then repeatedly snap a clapperboard shut or tap a light-coloured object on a dark surface until capture stops.</li>
-      <li><strong>Save the summary average.</strong>Under Calibration offset, enter the Average in milliseconds without the sign. Choose Late for a positive value or Early for a negative value, then tap Save offset.</li>
-      <li><strong>Play a test video on your TV.</strong>Choose a video with repeating flashes and tones from the YouTube playlist. Match the tone frequency in Syncit or choose Any if you’re unsure.</li>
-      <li><strong>Measure from your seat.</strong>In Video, record or import a clip, scrub to a flash and fit the purple box over it. Tap Start analysis to measure the whole clip. In Live, use Detection Area to frame the flash and stop after at least three matches.</li>
-      <li><strong>Adjust and check again.</strong>Follow the suggested change on your receiver or TV, then repeat the test with the same input and sound mode. Aim for 0 ms. If you can’t get an exact match, choose the setting that leaves audio slightly late rather than early.</li>
-    </ol>
-    <p>Allow camera and microphone access for Live. Preview latency can affect the estimate. Confirm with Video and keep the expected offset within ±650 ms.</p>
+    <div class="dialogBody" tabindex="0" role="region" aria-labelledby="guide-heading">
+      <ol>
+        <li><strong>Calibrate Live first.</strong>Clear the Calibration offset, set the tone to Any and choose 6 or 10 matches under Auto stop. Frame the point of contact in Detection Area. Tap Start live, then repeatedly snap a clapperboard shut or tap a light-coloured object on a dark surface until capture stops.</li>
+        <li><strong>Save the summary average.</strong>Under Calibration offset, enter the Average in milliseconds without the sign. Choose Late for a positive value or Early for a negative value, then tap Save offset.</li>
+        <li><strong>Play a test video on your TV.</strong>Choose a video with repeating flashes and tones from the YouTube playlist. Match the tone frequency in Syncit or choose Any if you’re unsure.</li>
+        <li><strong>Measure from your seat.</strong>In Video, record or import a clip, scrub to a flash and fit the purple box over it. Tap Start analysis to measure the whole clip. In Live, use Detection Area to frame the flash and stop after at least three matches.</li>
+        <li><strong>Adjust and check again.</strong>Follow the suggested change on your receiver or TV, then repeat the test with the same input and sound mode. Aim for 0 ms. If you can’t get an exact match, choose the setting that leaves audio slightly late rather than early.</li>
+      </ol>
+      <p>Allow camera and microphone access for Live. Preview latency can affect the estimate. Confirm with Video and keep the expected offset within ±650 ms.</p>
+    </div>
     <a class="primary" href="https://www.youtube.com/playlist?list=PLIxHBGKz85oY" target="_blank" rel="noopener noreferrer"><svg><use href="#play"/></svg>Open YouTube playlist</a>
   </dialog>
-  <dialog id="history" aria-labelledby="history-heading">
+  <dialog class="scrollDialog" id="history" aria-labelledby="history-heading">
     <h2 id="history-heading">History</h2>
     <p id="summary"></p>
-    <div id="entries"></div>
+    <div class="dialogBody" id="entries" tabindex="0" role="region" aria-label="Saved measurements"></div>
     <button id="clear" class="secondary">Clear history</button>
   </dialog>
-  <dialog id="report" aria-labelledby="report-heading">
+  <dialog class="scrollDialog" id="report" aria-labelledby="report-heading">
     <h2 id="report-heading">Test Result</h2>
-    <div class="reading">
-      <span>Average difference</span>
-      <strong id="meanDelay"></strong>
-      <b id="reportDirection"></b>
-      <span id="reportCount"></span>
+    <div class="dialogBody" tabindex="0" role="region" aria-labelledby="report-heading">
+      <div class="reading">
+        <span>Average difference</span>
+        <strong id="meanDelay"></strong>
+        <b id="reportDirection"></b>
+        <span id="reportCount"></span>
+      </div>
+      <dl class="stats">
+        <div><dt>Min</dt><dd id="minDelay"></dd></div>
+        <div><dt>Max</dt><dd id="maxDelay"></dd></div>
+        <div><dt>Offset</dt><dd id="reportOffset"></dd></div>
+      </dl>
+      <p class="fine" id="outlierNote" hidden></p>
+      <h3>Suggested adjustment</h3>
+      <p id="liveAdvice"></p>
+      <p class="fine" id="frameNote"></p>
+      <details id="matchDetails">
+        <summary>Match details</summary>
+        <div class="traceKey"><span>Flash <small>%</small></span><span>Audio <small>dBFS</small></span></div>
+        <p class="fine" id="plotNote"></p>
+        <div id="matchList"></div>
+      </details>
     </div>
-    <dl class="stats">
-      <div><dt>Min</dt><dd id="minDelay"></dd></div>
-      <div><dt>Max</dt><dd id="maxDelay"></dd></div>
-      <div><dt>Offset</dt><dd id="reportOffset"></dd></div>
-    </dl>
-    <p class="fine" id="outlierNote" hidden></p>
-    <h3>Suggested adjustment</h3>
-    <p id="liveAdvice"></p>
-    <p class="fine" id="frameNote"></p>
-    <details id="matchDetails">
-      <summary>Match details</summary>
-      <div class="traceKey"><span>Flash <small>%</small></span><span>Audio <small>dBFS</small></span></div>
-      <p class="fine" id="plotNote"></p>
-      <div id="matchList"></div>
-    </details>
     <button id="closeReport" class="primary">Done</button>
   </dialog>
-  <dialog id="result" aria-labelledby="result-heading">
+  <dialog class="scrollDialog" id="result" aria-labelledby="result-heading">
     <h2 id="result-heading">Test result</h2>
-    <div class="reading">
-      <strong id="value"></strong>
-      <b id="direction"></b>
-      <span id="matches"></span>
-      <span id="videoFps"></span>
+    <div class="dialogBody" tabindex="0" role="region" aria-labelledby="result-heading">
+      <div class="reading">
+        <strong id="value"></strong>
+        <b id="direction"></b>
+        <span id="matches"></span>
+        <span id="videoFps"></span>
+      </div>
+      <h3>Suggested adjustment</h3>
+      <p id="advice"></p>
+      <p class="fine">This is an estimate. Camera timing and sound travel can affect the result. Test again after adjusting.</p>
     </div>
-    <h3>Suggested adjustment</h3>
-    <p id="advice"></p>
-    <p class="fine">This is an estimate. Camera timing and sound travel can affect the result. Test again after adjusting.</p>
     <button class="primary" id="done">Done</button>
   </dialog>
 </body>

@@ -99,7 +99,7 @@ function sampleTimes(bytes, info) {
 // Decode in bounded batches without waiting for a display refresh per sample.
 // Return to native playback if a codec, edit or display transform is unsupported.
 export async function decodeFrames(bytes, info, signal, sampleLight, progress) {
-  if (!globalThis.VideoDecoder || !info.reader.track || info.count > 10000 || info.duration > 30.1) return
+  if (!globalThis.VideoDecoder || !info.reader.track || info.count > 10000) return
   const { reader, track, table, count } = info
   const { box, u32 } = reader
   const header = box(track, 'tkhd')

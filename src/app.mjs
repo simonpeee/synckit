@@ -1,4 +1,4 @@
-import { analyze, defaultRegion, fitRegion } from './analyze.mjs?v=0.29'
+import { analyze, defaultRegion, fitRegion, maxPlaybackSeconds, durationError } from './analyze.mjs?v=0.31'
 import { correctedDelay, LiveSession, matchSummary, monitor, openCapture, previewCrop, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.29'
 
 const $ = selector => document.querySelector(selector)
@@ -123,7 +123,7 @@ function formatFps(fps) {
   return Number(fps.toFixed(2)) + ' fps'
 }
 
-function showResult({ delayMs, count, fps, estimated }) {
+function showResult({ delayMs, count, fps, estimated }, slowdown) {
   const offset = offsets.video
   delayMs = correctedDelay(delayMs, offset)
   const tone = frequency.selectedOptions[0].text
@@ -133,10 +133,12 @@ function showResult({ delayMs, count, fps, estimated }) {
   $('#matches').textContent = count + ' pairs matched · ' + tone
   if (offset) $('#matches').textContent += ' · Offset ' + signedMs(offset)
   $('#videoFps').textContent = Number.isFinite(fps)
-    ? (estimated ? 'Estimated ' : '') + formatFps(fps) + ' · ' + (1000 / fps).toFixed(2) + ' ms per frame'
+    ? (estimated ? 'Estimated ' : '') + formatFps(fps) + (slowdown > 1
+      ? ' · 1/' + slowdown + ' speed · ' + formatFps(fps * slowdown) + ' effective'
+      : ' · ' + (1000 / fps).toFixed(2) + ' ms per frame')
     : 'Frame rate unavailable'
   $('#advice').textContent = adjustment(delayMs)
-  $('#result').showModal()
+  openDialog($('#result'))
 }
 
 function adjustment(delayMs) {
@@ -170,8 +172,7 @@ function showReport(matches, fps) {
   $('#reportOffset').textContent = signedMs(offsets.live)
   $('#outlierNote').hidden = true
   $('#frameNote').hidden = !matches.length
-  dialog.showModal()
-  dialog.scrollTop = 0
+  openDialog(dialog)
   if (!matches.length) {
     $('#meanDelay').textContent = $('#minDelay').textContent = $('#maxDelay').textContent = '—'
     $('#reportDirection').textContent = 'No matches'
@@ -267,6 +268,12 @@ function renderHistory() {
   }
 }
 
+function openDialog(dialog) {
+  dialog.showModal()
+  const content = dialog.querySelector('.dialogBody')
+  if (content) content.scrollTop = 0
+}
+
 for (const dialog of document.querySelectorAll('dialog')) {
   const close = document.createElement('button')
   close.className = 'round close'
@@ -287,7 +294,7 @@ for (const button of document.querySelectorAll('[data-open]')) {
     if (target === 'history') renderHistory()
     if (target === 'calibration') displayOffset()
     if (target === 'diagnostics') updateDiagnostics(current, true)
-    $('#' + target).showModal()
+    openDialog($('#' + target))
   }
 }
 $('#done').onclick = () => $('#result').close()
@@ -387,6 +394,7 @@ function setupAreaEditor() {
   const inputs = { width: $('#areaWidth'), height: $('#areaHeight') }
   const clip = $('#areaVideo')
   const position = $('#clipPosition')
+  const clipSpeed = $('#clipSpeed')
   const play = $('#playClip')
   const apply = $('#applyArea')
   let draft, drag, focus, crop, editingPreview, sourceWidth, sourceHeight
@@ -497,13 +505,16 @@ function setupAreaEditor() {
   }
   function updateDuration() {
     if (!reviewFile || !Number.isFinite(clip.duration) || clip.duration <= 0) return
-    if (clip.duration > 30.1) {
+    if (clip.duration > maxPlaybackSeconds + .1) {
       areaDialog.close()
-      error('Trim the video to 30 seconds or less.')
+      error(durationError)
       return
     }
     position.max = clip.duration
     position.disabled = false
+    if (clip.duration > 30) {
+      $('#areaNote').textContent = 'Slow motion? If 10 seconds plays for 40 seconds, choose ¼ speed. For 80 seconds, choose ⅛ speed. Use a constant speed throughout.'
+    }
     updateClipTime()
   }
   clip.ondurationchange = updateDuration
@@ -551,16 +562,18 @@ function setupAreaEditor() {
     play.classList.toggle('playing', !clip.paused)
     play.setAttribute('aria-label', clip.paused ? 'Play preview' : 'Pause preview')
   }
-  function review(file) {
+  function review(file, slowdown = 1) {
     if (areaDialog.open) {
       areaDialog.addEventListener('close', () => {
-        if (!document.hidden) review(file)
+        if (!document.hidden) review(file, slowdown)
       }, { once: true })
       return
     }
     state('idle')
-    if (!file.size || file.size > 120 * 1024 * 1024) return error('Choose a nonempty video up to 120 MB and 30 seconds long.')
+    if (!file.size || file.size > 120 * 1024 * 1024) return error('Choose a nonempty video up to 120 MB.')
     reviewFile = file
+    clipSpeed.value = String(slowdown)
+    $('#speedRow').hidden = false
     sourceWidth = 640
     sourceHeight = 360
     image.hidden = true
@@ -578,7 +591,7 @@ function setupAreaEditor() {
     if (current?.file) {
       const file = current.file
       current.abort()
-      return review(file)
+      return review(file, current.slowdown)
     }
     const source = preview
     const ready = source.readyState >= 2 && source.videoWidth
@@ -617,10 +630,10 @@ function setupAreaEditor() {
     clip.removeAttribute('src')
     clip.load()
     URL.revokeObjectURL(clipUrl)
-    clip.hidden = $('#clipControls').hidden = true
+    clip.hidden = $('#clipControls').hidden = $('#speedRow').hidden = true
     image.hidden = apply.disabled = false
     apply.textContent = 'Apply changes'
-    if (areaDialog.returnValue === 'apply' && !document.hidden) processVideo(file)
+    if (areaDialog.returnValue === 'apply' && !document.hidden) processVideo(file, Number(clipSpeed.value))
   }
   return review
 }
@@ -635,18 +648,19 @@ function error(message, camera = false) {
   $('#notice').hidden = false
 }
 
-async function processVideo(file) {
+async function processVideo(file, slowdown) {
   const session = current = new AbortController()
   session.file = file
+  session.slowdown = slowdown
   state('analyzing')
   try {
     const result = await analyze(file, $('#scan'), session.signal, (progress, fps) => {
       if (fps) $('#activity').textContent = 'Analyzing ' + formatFps(fps) + ' video…'
       $('progress').value = progress
-    }, frequency.value, detectionRegion, sensitivity)
+    }, frequency.value, detectionRegion, sensitivity, slowdown)
     if (!session.signal.aborted) {
       state('idle')
-      showResult(result)
+      showResult(result, slowdown)
     }
   } catch (e) {
     if (!session.signal.aborted) {
