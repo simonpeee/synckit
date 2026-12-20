@@ -1,20 +1,80 @@
 import { mp4Reader } from './timing.mjs'
 import { readChunks } from './audio-track.mjs?v=0.29'
 
+const codecs = {
+  avc1: 'H.264', avc3: 'H.264', hvc1: 'HEVC', hev1: 'HEVC',
+  dvhe: 'Dolby Vision', dvh1: 'Dolby Vision', av01: 'AV1',
+  vp09: 'VP9', vp08: 'VP8', mp4v: 'MPEG-4 Visual'
+}
+
+// MediaInfo identifies Apple QuickTime from the media and data handler
+// manufacturers. The library name itself isn't stored as a text tag.
+function writingLibrary(reader, track) {
+  const { box, type } = reader
+  const media = box(track, 'mdia')
+  const handlers = [box(media, 'hdlr'), box(box(media, 'minf'), 'hdlr')]
+  const vendors = handlers.map(h => h && h.start + 16 <= h.end ? type(h.start + 12) : '')
+  if (vendors.every(id => id === 'appl')) return 'Apple QuickTime'
+  return vendors.find(id => id && id !== '\0\0\0\0')
+}
+
+export function likelyConvertedSloMo(info, userAgent) {
+  return /\biPhone\b/i.test(userAgent) && !info.writingLibrary &&
+    info.container === 'MP4' && Math.abs(info.fps - 30) < .1 &&
+    (info.appleSegment || info.movName)
+}
+
 // Read just the movie metadata, including when it follows a large media payload.
-export async function fileFrameRate(file) {
+export async function fileVideoInfo(file) {
+  const info = {}
   let at = 0
   for (let i = 0; i < 128 && at + 8 <= file.size; i++) {
     const header = new DataView(await file.slice(at, at + 16).arrayBuffer())
+    if (!at && header.getUint32(0) === 0x1a45dfa3) break
     const size = header.getUint32(0)
-    if (size === 1 && header.byteLength < 16) return
+    if (size === 1 && header.byteLength < 16) break
     const length = size === 1 ? Number(header.getBigUint64(8)) : size || file.size - at
-    if (length < (size === 1 ? 16 : 8) || at + length > file.size) return
-    if (header.getUint32(4) === 0x6d6f6f76) { // moov
-      return videoTrack(await file.slice(at, at + length).arrayBuffer())?.fps
+    if (length < (size === 1 ? 16 : 8) || at + length > file.size) break
+    const name = header.getUint32(4)
+    if (name === 0x66747970 && size >= 12) { // ftyp
+      const brand = String.fromCharCode(...new Uint8Array(header.buffer, 8, 4)).trim()
+      if (brand === 'qt') info.container = 'MOV'
+      else if (/^(mp4[12]|iso\d*|isom|avc1|M4V)$/.test(brand)) info.container = 'MP4'
+    }
+    if (name === 0x6d6f6f76) { // moov
+      const bytes = await file.slice(at, at + length).arrayBuffer()
+      const track = videoTrack(bytes)
+      if (!track) break
+      info.fps = track.fps
+      const { reader, table } = track
+      info.writingLibrary = writingLibrary(reader, track.track)
+      info.movName = /\.mov$/i.test(file.name ?? '')
+      info.appleSegment = [...reader.boxes(reader.movie, 'trak')].some(tr => {
+        const media = reader.box(tr, 'mdia')
+        const handler = reader.box(media, 'hdlr')
+        if (!handler || reader.type(handler.start + 8) !== 'meta') return false
+        const samples = reader.box(reader.box(media, 'minf'), 'stbl')
+        const desc = reader.box(samples, 'stsd')
+        return Boolean(desc && new TextDecoder().decode(new Uint8Array(bytes, desc.start, desc.end - desc.start))
+          .includes('com.apple.quicktime.segment-identifier'))
+      })
+      const description = reader.box(table, 'stsd')
+      if (description && description.start + 16 <= description.end) {
+        const format = reader.type(description.start + 12)
+        info.codec = codecs[format] ?? format.trim()
+        // The visual sample entry gives encoded dimensions before display rotation.
+        const entry = description.start + 8
+        if (entry + 36 <= description.end && reader.u32(entry) >= 36) {
+          const view = new DataView(bytes)
+          info.width = view.getUint16(entry + 32)
+          info.height = view.getUint16(entry + 34)
+        }
+      }
+      break
     }
     at += length
   }
+  return info
 }
 
 // The video track's time scale is independent of the movie and audio clocks.

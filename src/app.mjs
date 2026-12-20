@@ -1,5 +1,5 @@
 import { analyze, defaultRegion, fitRegion, maxPlaybackSeconds, durationError } from './analyze.mjs?v=0.40'
-import { fileFrameRate } from './video-track.mjs?v=0.40'
+import { fileVideoInfo, likelyConvertedSloMo } from './video-track.mjs?v=0.43'
 import { correctedDelay, LiveSession, matchSummary, monitor, openCapture, previewCrop, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.29'
 
 const $ = selector => document.querySelector(selector)
@@ -316,6 +316,7 @@ function state(name) {
   $('#capture').dataset.state = name
   $('#fitPreview').hidden = !live
   $('#start').hidden = $('#import').hidden = !idle || liveMode
+  $('#importWarning').hidden = !idle || liveMode || !/\biPhone\b/i.test(navigator.userAgent)
   $('#goLive').hidden = !idle || !liveMode
   $('#autoStop').hidden = !idle || !liveMode
   $('#editOffset').hidden = !idle
@@ -505,7 +506,7 @@ function setupAreaEditor() {
     focus = previewFocus
     $('.areaModes').hidden = $('#previewCrop').hidden = imported
     $('#defaultArea').hidden = imported
-    clipFps.hidden = !imported
+    $('#clipInfo').hidden = !imported
     $('#fullArea').textContent = imported ? 'Full frame' : 'Full preview'
     selectBox(false)
     areaDialog.returnValue = ''
@@ -570,6 +571,7 @@ function setupAreaEditor() {
     sourceWidth = clip.videoWidth
     sourceHeight = clip.videoHeight
     if (!sourceWidth || !sourceHeight) return clip.onerror()
+    if (imported && !$('#clipSize').textContent) $('#clipSize').textContent = sourceWidth + ' W × ' + sourceHeight + ' H'
     render(imported ? importRegion : region)
     play.disabled = apply.disabled = false
     $('#areaNote').textContent = 'Scrub to a flash. The whole clip is analyzed.'
@@ -620,11 +622,19 @@ function setupAreaEditor() {
     if (!file.size || file.size > 120 * 1024 * 1024) return error('Choose a nonempty video up to 120 MB.')
     reviewFile = file
     imported = Boolean(options.imported)
+    $('#conversionWarning').hidden = true
     importRegion = options.importRegion ?? fullFrame
     if (imported) {
-      clipFps.textContent = 'Reading frame rate…'
-      fileFrameRate(file).catch(() => undefined).then(fps => {
+      $('#clipSize').textContent = ''
+      $('#clipFormat').textContent = 'Reading video format…'
+      clipFps.textContent = ''
+      fileVideoInfo(file).catch(() => ({})).then(info => {
         if (reviewFile !== file) return
+        const { container, codec, fps, width, height } = info
+        $('#conversionWarning').hidden = !likelyConvertedSloMo(info, navigator.userAgent)
+        if (width && height) $('#clipSize').textContent = width + ' W × ' + height + ' H'
+        const extension = file.name?.match(/\.(mov|mp4|m4v|webm|mkv|avi)$/i)?.[1].toUpperCase()
+        $('#clipFormat').textContent = [container ?? extension, codec].filter(Boolean).join(' · ')
         clipFps.textContent = fps ? formatFps(fps) + ' average' : 'Frame rate unavailable'
       })
     }
@@ -698,6 +708,7 @@ function setupAreaEditor() {
     }
     imported = false
     reviewFile = null
+    $('#conversionWarning').hidden = true
     findingEnd = false
     clip.pause()
     clip.removeAttribute('src')

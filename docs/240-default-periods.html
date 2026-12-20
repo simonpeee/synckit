@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Frame timing | 240_default.MOV</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101018;color:#f4f3fc;font:16px/1.5 system-ui,sans-serif}
+main{width:min(1020px,94%);margin:32px auto}h1{font-size:clamp(24px,4vw,36px);line-height:1.2;margin:6px 0}p{color:#c4c3d6;margin:8px 0 16px}
+small,a{color:#c4a5ff}section{background:#1d1d2b;border-radius:18px;padding:clamp(12px,3vw,24px);margin:20px 0}
+.top,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+button,select{background:#343248;border:1px solid #57536d;border-radius:10px;color:inherit;padding:10px 13px;font:inherit;cursor:pointer}
+b{font-weight:650} .fast{color:#ff78aa}.slow{color:#bda1ff}
+#plot{display:block;width:100%;height:116px;cursor:crosshair;touch-action:pan-y}
+input{width:100%;accent-color:#bd9aff;height:34px;margin:0}
+table{width:100%;border-collapse:collapse;text-align:right;font-size:clamp(12px,2.2vw,15px)}
+td,th{border-bottom:1px solid #3c394f;padding:7px 4px}th{color:#bfbdd2;font-weight:500;position:sticky;top:0;background:#1d1d2b}
+tbody tr{cursor:pointer}tr.selected{background:#413858}td:first-child,th:first-child{text-align:left}
+.scroll{max-height:320px;overflow:auto}#readout{font-size:17px;margin:10px 0 15px}body{font-variant-numeric:tabular-nums}
+</style></head><body><main>
+<div class="top"><small>240_default.MOV &nbsp;/&nbsp; FRAME TIMING</small><a href="240-default-periods.csv" download>All frames (CSV)</a></div>
+<h1>30 fps throughout the export</h1>
+<p>994 frames in 33.133 seconds &middot; No frame-rate changes</p>
+<div class="top"><b class="slow">33.333 ms per frame</b><a href="240-original-periods.html">View original timeline</a></div>
+<section>
+<div class="top"><label>Time window <select id="zoom"><option value="0.25">250 ms</option><option value="1" selected>1 second</option><option value="3">3 seconds</option><option value="34">Full clip</option></select></label>
+<button id="first">First frame</button><button id="last">Last frame</button></div>
+<canvas id="plot" aria-label="Frame spacing by playback time. The table lists frame times."></canvas>
+<input id="seek" type="range" min="0" max="993" value="0" aria-label="Selected frame">
+<nav><button id="prev">Previous</button><span id="index"></span><button id="next">Next</button></nav>
+<div id="readout"></div>
+<div class="scroll"><table><thead><tr><th>Frame</th><th>Start (s)</th><th>End (s)</th><th>Length (ms)</th><th>FPS</th></tr></thead><tbody></tbody></table></div>
+</section>
+<p>Tap the timeline or a row to inspect a frame. Times start at the first presented frame. The final frame includes its recorded duration. The CSV includes exact ticks at 600 ticks per second.</p>
+<p>Every frame lasts 20 ticks. These are playback timestamps from the video track. The export does not preserve the original capture intervals. No flashes or audio were used.</p>
+</main><script>
+const scale=600,total=19880,runs=Array.from({length:994},(_,i)=>({start:i*20,end:(i+1)*20,fps:30}))
+const el=id=>document.getElementById(id),plot=el('plot'),seek=el('seek'),zoom=el('zoom'),body=document.querySelector('tbody')
+const sec=t=>(t/scale).toFixed(6),ms=t=>(t*1000/scale).toFixed(3)
+let start,span,i=0
+for(const [j,r] of runs.entries()){
+ const row=body.insertRow()
+ row.className='slow'
+ for(const text of [j+1,sec(r.start),sec(r.end),ms(r.end-r.start),r.fps])row.insertCell().textContent=text
+ row.onclick=()=>select(j)
+}
+function draw(){
+ const r=runs[i],w=plot.clientWidth,h=116,d=devicePixelRatio||1
+ plot.width=w*d;plot.height=h*d
+ const ctx=plot.getContext('2d');ctx.scale(d,d)
+ span=Math.min(total,Number(zoom.value)*scale)
+ start=Math.max(0,Math.min(total-span,(r.start+r.end-span)/2))
+ const x=t=>(t-start)*w/span
+ for(const a of runs){
+  if(a.end<=start||a.start>=start+span)continue
+  ctx.fillStyle=a===r?'#ff629e':'#b392ff'
+  ctx.fillRect(x(a.start),24,x(a.end)-x(a.start)-(span<=1800?1:0),48)
+ }
+ ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.strokeRect(x(r.start),20,Math.max(2,x(r.end)-x(r.start)),56)
+ ctx.fillStyle='#dcd9ee';ctx.font='12px system-ui'
+ for(let j=0;j<=4;j++){
+  ctx.textAlign=j===0?'left':j===4?'right':'center'
+  ctx.fillText(((start+j*span/4)/scale).toFixed(3)+' s',w*j/4,98)
+ }
+}
+function select(j){
+ body.rows[i].classList.remove('selected')
+ i=Math.max(0,Math.min(j,runs.length-1));seek.value=i
+ const r=runs[i];body.rows[i].classList.add('selected')
+ body.parentElement.parentElement.scrollTop=body.rows[i].offsetTop-body.rows[0].offsetTop-95
+ el('index').textContent='Frame '+(i+1)+' of '+runs.length
+ el('readout').textContent=r.fps+' fps  /  '+sec(r.start)+' to '+sec(r.end)+' s  /  '+ms(r.end-r.start)+' ms'
+ draw()
+}
+el('first').onclick=()=>select(0);el('last').onclick=()=>select(runs.length-1)
+plot.onclick=e=>{const t=start+span*e.offsetX/plot.clientWidth;select(runs.findIndex(a=>a.end>t))}
+seek.oninput=()=>select(Number(seek.value));zoom.onchange=draw
+el('prev').onclick=()=>select(i-1);el('next').onclick=()=>select(i+1)
+window.onresize=draw;select(0)
+</script></body></html>

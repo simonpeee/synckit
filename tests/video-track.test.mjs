@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { videoTrack, decodeFrames, fileFrameRate } from '../src/video-track.mjs'
+import { videoTrack, decodeFrames, fileVideoInfo, likelyConvertedSloMo } from '../src/video-track.mjs'
 import { measure } from '../src/detector.mjs'
 import { correctedDelay } from '../src/live.mjs'
 import { clipTones, measureVideo, maxPlaybackSeconds, slowMotionRun } from '../src/analyze.mjs'
@@ -15,9 +15,23 @@ test('import preview reads frame rate before or after the video payload', async 
   extended.writeUInt32BE(1)
   extended.write('mdat', 4)
   extended.writeBigUInt64BE(32n, 8)
-  assert.equal(await fileFrameRate(new Blob([reference])), 30)
-  assert.equal(await fileFrameRate(new Blob([extended, metadata])), 30)
-  assert.equal(await fileFrameRate(new Blob([extended.subarray(0, 10)])), undefined)
+  const video = { codec: 'H.264', fps: 30, width: 1280, height: 720,
+    writingLibrary: undefined, appleSegment: false, movName: false }
+  assert.deepEqual(await fileVideoInfo(new Blob([reference])), { container: 'MP4', ...video })
+  assert.deepEqual(await fileVideoInfo(new Blob([extended, metadata])), video)
+  assert.deepEqual(await fileVideoInfo(new Blob([extended.subarray(0, 10)])), {})
+})
+
+test('only iPhone imports with missing library and conversion clues trigger a warning', () => {
+  const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS like Mac OS X)'
+  const exported = { container: 'MP4', fps: 30, appleSegment: true }
+  assert.equal(likelyConvertedSloMo(exported, iphone), true)
+  assert.equal(likelyConvertedSloMo({ ...exported, appleSegment: false, movName: true }, iphone), true)
+  assert.equal(likelyConvertedSloMo({ ...exported, writingLibrary: 'Apple QuickTime' }, iphone), false)
+  assert.equal(likelyConvertedSloMo({ ...exported, fps: 120 }, iphone), false)
+  assert.equal(likelyConvertedSloMo({ ...exported, appleSegment: false, movName: false }, iphone), false)
+  assert.equal(likelyConvertedSloMo(exported, 'Mozilla/5.0 (Macintosh)'), false)
+  assert.equal(likelyConvertedSloMo({}, iphone), false)
 })
 
 test('video rate comes from the picture track independently of audio timing', () => {

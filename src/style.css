@@ -224,6 +224,10 @@ main:has([data-state="live"]) > .intro { display: none }
 #playClip:not(.playing) svg:last-child, #playClip.playing svg:first-child { display: none }
 #clipPosition { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--purple) }
 #clipTime { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--muted) }
+#clipInfo { font-size: 13px; line-height: 1.5; font-variant-numeric: tabular-nums }
+#clipFormat:not(:empty) + #clipSize:not(:empty)::before { content: " · " }
+#clipSize, #clipInfo + button { white-space: nowrap }
+#importWarning, #conversionWarning { margin-top: 14px; padding: 10px 13px; background: var(--track); border-left: 3px solid var(--threshold); border-radius: 8px; font-size: 14px; line-height: 1.45; color: inherit }
 #clipSpeed { max-width: 68%; font: inherit; font-size: 16px; color: inherit; background: var(--track); border: 1px solid var(--border); border-radius: 10px; padding: 8px }
 #slowSection p { margin-bottom: 0 }
 #slowSection #autoSection { flex: none; width: 22px; height: 22px; margin-left: 6px }

@@ -91,11 +91,13 @@ If the line moves without tone markers, check that the frequency matches the cli
 
 Tap **Start recording** and capture at least three flashes. Stop manually or wait 15 seconds. Keep the page visible during analysis. The frequency selection also applies to **Import video**.
 
-After recording or importing, **Detection Area** opens before analysis. Each new import starts with the entire frame selected. The file’s playback frame rate appears below the scrubber when available. To narrow detection, reduce the width and height and drag the purple box over a flash. **Full frame** restores the selection. Reopening the editor during analysis keeps your adjustments for that clip. Closing the preview without starting analysis discards the pending clip.
+After recording or importing, **Detection Area** opens before analysis. Each new import starts with the entire frame selected. Below the scrubber, Syncit shows the container, codec, encoded width × height and average playback frame rate when available. The container comes from the file metadata when recognized, so it may differ from the filename extension. To narrow detection, reduce the width and height and drag the purple box over a flash. **Full frame** restores the selection. Reopening the editor during analysis keeps your adjustments for that clip. Closing the preview without starting analysis discards the pending clip.
 
 For home theater measurements, use a recording of the actual screen and speakers. Imports are limited to four minutes of playback and 120 MB.
 
 ### iPhone Slo-mo
+
+Tap **Import video**, then **Choose File** to select the original. Importing from Photos can convert the clip to 30 fps. On iPhone, Syncit warns when a 30 fps MP4 has no identified writing library and contains an Apple segment identifier or has a .MOV filename. These are clues to conversion, so the warning lets you continue.
 
 Import the MOV or MP4 with sound. Leave **Clip speed** on **Normal** for original 120 fps or 240 fps files that play in real time. Choose **¼ speed** for 120 fps played at 30 fps or **⅛ speed** for 240 fps played at 30 fps. Use the speed of the slow section, since normal-speed ends can change the total duration.
 
