@@ -229,6 +229,33 @@ test('keeps the flash area within the video and handles invalid saved settings',
   assert.deepEqual(fitRegion({ x: 'bad' }), defaultRegion)
 })
 
+test('the detection box stays within the preview when dragged, resized or zoomed', () => {
+  const crop = { x: .25, y: .125, width: .5, height: .25 }
+  assert.deepEqual(fitRegion({ x: 0, y: 0, width: 1, height: 1 }, crop), crop)
+  assert.deepEqual(fitRegion({ x: -1, y: 1, width: .25, height: .125 }, crop),
+    { x: .25, y: .25, width: .25, height: .125 })
+  assert.deepEqual(fitRegion({ x: .5, y: .25, width: 0, height: 0 }, crop),
+    { x: .5, y: .25, width: .025, height: .0125 })
+})
+
+test('a saved full-frame selection samples only the zoomed preview after rotation', t => {
+  const calls = []
+  const ctx = {
+    drawImage(video, ...args) { calls.push(args.slice(0, 4)) },
+    getImageData() { return { data: [0, 0, 0, 255] } }
+  }
+  globalThis.document = { createElement: () => ({ getContext: () => ctx }) }
+  t.after(() => { delete globalThis.document })
+  const video = { videoWidth: 720, videoHeight: 1280 }
+  const saved = { x: 0, y: 0, width: 1, height: 1 }
+  const focus = { x: .75, y: .25, zoom: 2 }
+  const sample = lightSampler(video, (w, h) => fitRegion(saved, previewCrop(w, h, saved, focus)))
+  sample()
+  Object.assign(video, { videoWidth: 1280, videoHeight: 720 })
+  sample()
+  assert.deepEqual(calls, [[360, 218.75, 360, 202.5], [640, 0, 640, 360]])
+})
+
 test('a running sampler tracks flash area edits in full video coordinates', t => {
   const calls = []
   const ctx = {

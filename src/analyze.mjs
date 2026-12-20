@@ -41,12 +41,16 @@ export async function decodeTones(file, signal, frequency = 1000, sensitivity, m
 export const defaultRegion = Object.freeze({ x: .3, y: .35, width: .4, height: .3 })
 
 // All positions are fractions of the complete video, independent of preview size.
-export function fitRegion({ x, y, width, height }) {
+export function fitRegion(area, bounds = { x: 0, y: 0, width: 1, height: 1 }, minimum = .05) {
   const clamp = (n, min, max) => Math.max(min, Math.min(max, n))
-  if (![x, y, width, height].every(Number.isFinite)) return { ...defaultRegion }
-  width = clamp(width, .05, 1)
-  height = clamp(height, .05, 1)
-  return { x: clamp(x, 0, 1 - width), y: clamp(y, 0, 1 - height), width, height }
+  if (![area.x, area.y, area.width, area.height].every(Number.isFinite)) area = defaultRegion
+  const width = clamp(area.width, minimum * bounds.width, bounds.width)
+  const height = clamp(area.height, minimum * bounds.height, bounds.height)
+  return {
+    x: clamp(area.x, bounds.x, bounds.x + bounds.width - width),
+    y: clamp(area.y, bounds.y, bounds.y + bounds.height - height),
+    width, height
+  }
 }
 
 export function lightSampler(video, region = defaultRegion) {
@@ -56,7 +60,8 @@ export function lightSampler(video, region = defaultRegion) {
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
   return () => {
     const w = video.videoWidth, h = video.videoHeight
-    ctx.drawImage(video, w * region.x, h * region.y, w * region.width, h * region.height, 0, 0, 32, 18)
+    const area = typeof region === 'function' ? region(w, h) : region
+    ctx.drawImage(video, w * area.x, h * area.y, w * area.width, h * area.height, 0, 0, 32, 18)
     const pixels = ctx.getImageData(0, 0, 32, 18).data
     let light = 0
     for (let i = 0; i < pixels.length; i += 4) {

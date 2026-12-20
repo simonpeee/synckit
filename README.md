@@ -30,9 +30,9 @@ For a local test on trusted Wi-Fi, run `python serve.py --bind 0.0.0.0` and open
 
 ### Detection Area
 
-Tap **Detection Area** on the preview. Tap the flashing part of the image or drag the purple box over it, adjust width and height, then tap **Apply changes**. Choose **Default** for the central 40% by 30%, or **Full frame** to sample the whole picture.
+Tap **Detection Area** and drag the purple box over the flash inside the teal preview. Width and height are percentages of the preview. Choose **Default** for the central 40% by 30%, or **Full preview** to sample the entire preview. Tap **Apply changes** to save.
 
-Select **16:9 Preview** to drag the teal frame independently. Zoom in for more room to pan. **Center** keeps the zoom and recenters the preview. **Follow detection** restores automatic framing. Tap **Apply changes** to save the framing on this device. Preview adjustments leave the detection area and recorded footage unchanged.
+Select **16:9 Preview** to drag the teal frame. Zoom in for more room to pan. The purple box moves or shrinks as needed to stay inside the preview. **Center** keeps the zoom and recenters the preview. **Follow detection** frames the current detection area. Preview adjustments leave recorded footage unchanged.
 
 The standby, Live and recording viewers use a 16:9 frame. **Detection Area** is available during Live, recording and import analysis. Its editor shows a snapshot of the full source frame and saves the selection on this device. Applying an area in Live restarts the delay estimate and keeps the session totals. Recording continues while editing. Opening the editor during file analysis restarts analysis from the beginning on close.
 

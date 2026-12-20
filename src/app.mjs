@@ -1,5 +1,5 @@
-import { analyze, defaultRegion, fitRegion } from './analyze.mjs?v=0.2'
-import { correctedDelay, LiveSession, matchSummary, monitor, openCapture, previewCrop, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.19'
+import { analyze, defaultRegion, fitRegion } from './analyze.mjs?v=0.20'
+import { correctedDelay, LiveSession, matchSummary, monitor, openCapture, previewCrop, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.20'
 
 const $ = selector => document.querySelector(selector)
 const preview = $('#preview')
@@ -53,7 +53,9 @@ try {
 } catch { /* Follow the detection area by default. */ }
 try {
   const saved = JSON.parse(localStorage.getItem('synckit-flash-area'))
-  if (saved) Object.assign(region, fitRegion(saved))
+  // Small selections are valid in zoomed previews. Apply the minimum once
+  // the source dimensions and the corresponding preview bounds are known.
+  if (saved) Object.assign(region, fitRegion(saved, undefined, 0))
 } catch { /* Use the center of the frame when storage is unavailable. */ }
 let liveMode = true
 const offsets = { live: 0, video: 0 }
@@ -284,6 +286,10 @@ function drawRegion(box, area, width, height, left = 0, top = 0) {
   })
 }
 
+function detectionRegion(width, height) {
+  return fitRegion(region, previewCrop(width, height, region, previewFocus))
+}
+
 function showSampleBox() {
   $('#editArea').classList.toggle('custom', Object.keys(defaultRegion).some(key => region[key] !== defaultRegion[key]))
   const state = $('#capture').dataset.state
@@ -294,13 +300,14 @@ function showSampleBox() {
   if (!previewWidth || !previewHeight || !viewer.clientWidth || !viewer.clientHeight) return
   // Size the actual video layer to the source aspect. The viewer clips the
   // excess in Fill mode, and the detection box uses the very same rectangle.
+  const view = viewer.getBoundingClientRect()
   const { width, height, left, top } = previewLayout(
-    previewWidth, previewHeight, viewer.clientWidth, viewer.clientHeight, region, fill, previewFocus
+    previewWidth, previewHeight, view.width, view.height, region, fill, previewFocus
   )
   Object.assign(preview.style, {
     width: width + 'px', height: height + 'px', left: left + 'px', top: top + 'px'
   })
-  drawRegion($('#sampleBox'), region, width, height, left, top)
+  drawRegion($('#sampleBox'), detectionRegion(previewWidth, previewHeight), width, height, left, top)
 }
 $('#fitPreview').onclick = () => {
   fillPreview = !fillPreview
@@ -316,7 +323,7 @@ function setupAreaEditor() {
   const image = $('#areaImage')
   const zoom = $('#previewZoom')
   const inputs = { width: $('#areaWidth'), height: $('#areaHeight') }
-  let draft, drag, resumeFile, focus, crop, editingPreview
+  let draft, drag, resumeFile, focus, crop, editingPreview, sourceWidth, sourceHeight
 
   function selectBox(isPreview) {
     editingPreview = isPreview
@@ -327,22 +334,28 @@ function setupAreaEditor() {
     $('#previewTools').hidden = !isPreview
     $('#areaHelp').textContent = isPreview
       ? 'Drag the teal frame to move the preview. Zoom in for more room to pan.'
-      : 'Drag the purple box over the flash. The teal outline shows the 16:9 preview.'
+      : 'Drag the purple box inside the teal preview. Width and height are percentages of the preview.'
   }
   $('#moveDetection').onclick = () => selectBox(false)
   $('#movePreview').onclick = () => selectBox(true)
 
   function render(area) {
-    draft = fitRegion(area)
-    crop = previewCrop(image.width, image.height, draft, focus)
-    drawRegion($('#previewCrop'), crop, surface.clientWidth, surface.clientHeight)
-    drawRegion($('#selection'), draft, surface.clientWidth, surface.clientHeight)
+    crop = previewCrop(sourceWidth, sourceHeight, area, focus)
+    draft = fitRegion(area, crop)
+    const { width, height } = surface.getBoundingClientRect()
+    drawRegion($('#previewCrop'), crop, width, height)
+    drawRegion($('#selection'), draft, width, height)
     zoom.value = Math.round((focus?.zoom ?? 1) * 100)
     zoom.nextElementSibling.value = zoom.value + '%'
     for (const [key, input] of Object.entries(inputs)) {
-      input.value = Math.round(draft[key] * 100)
+      input.value = Math.round(draft[key] / crop[key] * 100)
       input.nextElementSibling.value = input.value + '%'
     }
+  }
+  function positionDetection(area) {
+    // Hold the current preview still when the user moves the detection box.
+    focus ??= { x: crop.x + crop.width / 2, y: crop.y + crop.height / 2, zoom: 1 }
+    render(area)
   }
   function setFocus(x, y, scale) {
     focus = { x, y, zoom: scale }
@@ -359,14 +372,14 @@ function setupAreaEditor() {
   }
   function moveBox(x, y) {
     if (editingPreview) setFocus(x + crop.width / 2, y + crop.height / 2, zoom.valueAsNumber / 100)
-    else render({ ...draft, x, y })
+    else positionDetection({ ...draft, x, y })
   }
   new ResizeObserver(() => { if (areaDialog.open) render(draft) }).observe(surface)
   for (const [key, input] of Object.entries(inputs)) {
     input.oninput = () => {
       const pos = key === 'width' ? 'x' : 'y'
-      const size = input.valueAsNumber / 100
-      render({ ...draft, [key]: size, [pos]: draft[pos] + (draft[key] - size) / 2 })
+      const size = input.valueAsNumber / 100 * crop[key]
+      positionDetection({ ...draft, [key]: size, [pos]: draft[pos] + (draft[key] - size) / 2 })
     }
   }
   function point(event) {
@@ -397,11 +410,16 @@ function setupAreaEditor() {
     const box = editingPreview ? crop : draft
     moveBox(box.x + move[0] * .01, box.y + move[1] * .01)
   }
-  $('#defaultArea').onclick = () => render(defaultRegion)
-  $('#fullArea').onclick = () => render({ x: 0, y: 0, width: 1, height: 1 })
+  $('#defaultArea').onclick = () => positionDetection({
+    x: crop.x + defaultRegion.x * crop.width, y: crop.y + defaultRegion.y * crop.height,
+    width: defaultRegion.width * crop.width, height: defaultRegion.height * crop.height
+  })
+  $('#fullArea').onclick = () => positionDetection(crop)
   $('#editArea').onclick = () => {
     const source = current?.file ? $('#scan') : preview
     const ready = source.readyState >= 2 && source.videoWidth
+    sourceWidth = ready ? source.videoWidth : 640
+    sourceHeight = ready ? source.videoHeight : 360
     const scale = ready ? Math.min(1, 960 / Math.max(source.videoWidth, source.videoHeight)) : 1
     image.width = ready ? Math.round(source.videoWidth * scale) : 640
     image.height = ready ? Math.round(source.videoHeight * scale) : 360
@@ -467,7 +485,7 @@ async function processVideo(file) {
   try {
     const result = await analyze(file, $('#scan'), session.signal, progress => {
       $('progress').value = progress
-    }, frequency.value, region, sensitivity)
+    }, frequency.value, detectionRegion, sensitivity)
     if (!session.signal.aborted) {
       state('idle')
       showResult(result)
@@ -596,7 +614,7 @@ function startLive(session) {
   $('#graphOffset').textContent = offsets.live ? 'Offset ' + signedMs(offsets.live) : ''
   session.monitor = monitor(preview, audio, stream, frequency.value,
     reading => updateLive(session, reading), signalGraph($('#signalGraph'), sensitivity, offsets.live),
-    region, sensitivity, session.detections)
+    detectionRegion, sensitivity, session.detections)
   const interrupted = () => {
     if (current !== session) return
     cancel()
