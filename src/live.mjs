@@ -1,5 +1,5 @@
-import { lightSampler } from './analyze.mjs?v=0.54'
-import { detectFlashes, matchPulses, median, toneMeter, toneOnsets } from './detector.mjs?v=0.54'
+import { lightSampler } from './analyze.mjs?v=0.60'
+import { detectFlashes, matchPulses, median, toneMeter, toneOnsets, updateSnapshot } from './detector.mjs?v=0.59'
 
 export async function openCapture(devices, { live, camera, audio, signal }) {
   const video = {
@@ -75,18 +75,6 @@ export function matchSummary(matches) {
     min: Math.min(...delays),
     max: Math.max(...delays)
   }
-}
-
-// Keep a short strip of brightness and RMS samples, never the camera or audio data.
-function updateSnapshot(pair, frames, { levels, origin, stepMs }) {
-  const start = Math.min(pair.flash, pair.tone) - 750
-  const end = Math.max(pair.flash, pair.tone) + 750
-  const first = Math.max(0, Math.floor((start - origin) / stepMs))
-  const last = Math.ceil((end - origin) / stepMs) + 1
-  pair.frames = frames.filter(frame => frame.timeMs >= start && frame.timeMs <= end)
-  pair.levels = levels.slice(first, last)
-  pair.origin = origin + first * stepMs
-  pair.stepMs = stepMs
 }
 
 export class LiveSession {
@@ -323,7 +311,7 @@ export function monitor(video, audio, stream, frequency, update, draw, region, s
   function tryWorklet() {
     triedWorklet = true
     if (!audio.audioWorklet) return
-    audio.audioWorklet.addModule(new URL('./mic-worklet.mjs?v=0.54', import.meta.url)).then(() => {
+    audio.audioWorklet.addModule(new URL('./mic-worklet.mjs?v=0.59', import.meta.url)).then(() => {
       if (stopped) return
       const buffer = new Float32Array(4096)
       let end = 0

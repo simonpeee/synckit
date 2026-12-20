@@ -169,7 +169,19 @@ export function matchPulses(flashes, tones) {
   }
 }
 
-export function measure(frames, tones, flashSensitivity, minimumFlashMs) {
+// Keep a short strip of brightness and RMS samples, never the camera or audio data.
+export function updateSnapshot(pair, frames, { levels, origin, stepMs }) {
+  const start = Math.min(pair.flash, pair.tone) - 750
+  const end = Math.max(pair.flash, pair.tone) + 750
+  const first = Math.max(0, Math.floor((start - origin) / stepMs))
+  const last = Math.ceil((end - origin) / stepMs) + 1
+  pair.frames = frames.filter(frame => frame.timeMs >= start && frame.timeMs <= end)
+  pair.levels = levels.slice(first, last)
+  pair.origin = origin + first * stepMs
+  pair.stepMs = stepMs
+}
+
+export function measure(frames, tones, flashSensitivity, minimumFlashMs, samples) {
   const flashes = detectFlashes(frames, flashSensitivity, minimumFlashMs)
   if (flashes.length < 3) throw Error('Too few flashes. Center the TV, move closer and record at least three flashes.')
   if (tones.length < 3) throw Error('Too few tones. Check the selected frequency and volume, then record at least three tones.')
@@ -177,5 +189,13 @@ export function measure(frames, tones, flashSensitivity, minimumFlashMs) {
   if (!match || match.count < 3 || match.count < Math.min(flashes.length, tones.length) * .6) {
     throw Error('Timing was inconsistent. Use a video with repeating flashes and tones and hold the camera steady.')
   }
-  return { delayMs: match.delayMs, count: match.count }
+  const result = { delayMs: match.delayMs, count: match.count }
+  if (samples) {
+    result.matches = match.pairs.map(pair => {
+      const plot = { ...pair, frequency: samples.frequency, minimumDb: samples.minimumDb }
+      updateSnapshot(plot, frames, samples)
+      return plot
+    })
+  }
+  return result
 }

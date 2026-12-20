@@ -1,9 +1,11 @@
-import { analyze, defaultRegion, fitRegion, maxPlaybackSeconds, durationError } from './analyze.mjs?v=0.54'
-import { fileVideoInfo, likelyConvertedSloMo } from './video-track.mjs?v=0.54'
-import { formatVideoDetails } from './metadata.mjs?v=0.54'
-import { correctedDelay, LiveSession, matchSummary, monitor, openCapture, previewCrop, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.54'
+import { analyze, defaultRegion, fitRegion, maxPlaybackSeconds, durationError, videoSizeError } from './analyze.mjs?v=0.60'
+import { fileVideoInfo, likelyConvertedSloMo } from './video-track.mjs?v=0.59'
+import { formatVideoDetails } from './metadata.mjs?v=0.59'
+import { correctedDelay, LiveSession, matchSummary, monitor, openCapture, previewCrop, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.60'
 
 const $ = selector => document.querySelector(selector)
+const isIPhone = /\biPhone\b/i.test(navigator.userAgent)
+$('#iphoneImportHint').hidden = !isIPhone
 $('#appearance').value = themeChoice
 $('#appearance').onchange = event => {
   themeChoice = event.target.value
@@ -125,24 +127,6 @@ function formatFps(fps) {
   return Number(fps.toFixed(2)) + ' fps'
 }
 
-function showResult({ delayMs, count, fps, estimated }, slowdown) {
-  const offset = offsets.video
-  delayMs = correctedDelay(delayMs, offset)
-  const tone = frequency.selectedOptions[0].text
-  saveMeasurement(delayMs, tone, false)
-  $('#value').textContent = Math.abs(delayMs) + ' ms'
-  $('#direction').textContent = describe(delayMs)
-  $('#matches').textContent = count + ' pairs matched · ' + tone
-  if (offset) $('#matches').textContent += ' · Offset ' + signedMs(offset)
-  $('#videoFps').textContent = Number.isFinite(fps)
-    ? (estimated ? 'Estimated ' : '') + formatFps(fps) + (slowdown > 1
-      ? ' · 1/' + slowdown + ' speed · ' + formatFps(fps * slowdown) + ' effective'
-      : ' · ' + (1000 / fps).toFixed(2) + ' ms per frame')
-    : 'Frame rate unavailable'
-  $('#advice').textContent = adjustment(delayMs)
-  openDialog($('#result'))
-}
-
 function adjustment(delayMs) {
   return Math.abs(delayMs) <= 20
     ? 'The difference is close to zero. Leave your settings as they are.'
@@ -163,15 +147,22 @@ function finishLive() {
   $('#sensitivityDialog').close()
   areaDialog.close()
   cancel()
-  showReport(matches, fps)
+  showReport(matches, { fps, live: true })
 }
 
-function showReport(matches, fps) {
+function showReport(matches, { fps, estimated, slowdown = 1, live = false }) {
+  const offset = live ? offsets.live : offsets.video
+  $('#videoFps').hidden = live
+  $('#videoFps').textContent = Number.isFinite(fps)
+    ? (estimated ? 'Estimated ' : '') + formatFps(fps) + (slowdown > 1
+      ? ' · 1/' + slowdown + ' speed · ' + formatFps(fps * slowdown) + ' effective'
+      : ' · ' + (1000 / fps).toFixed(2) + ' ms per frame')
+    : 'Frame rate unavailable'
   const dialog = $('#report')
   const details = $('#matchDetails')
   details.open = false
   details.hidden = !matches.length
-  $('#reportOffset').textContent = signedMs(offsets.live)
+  $('#reportOffset').textContent = signedMs(offset)
   $('#outlierNote').hidden = true
   $('#frameNote').hidden = !matches.length
   openDialog(dialog)
@@ -186,10 +177,10 @@ function showReport(matches, fps) {
   const { average, min, max, outliers } = summary
   const pitch = value => value === 'any' ? 'Any' : value + ' Hz'
   const tone = matches.every(m => m.frequency === matches[0].frequency) ? pitch(matches[0].frequency) : 'Mixed'
-  const adjust = value => correctedDelay(value, offsets.live)
+  const adjust = value => correctedDelay(value, offset)
   const delay = adjust(average)
   const preliminary = matches.length < 3
-  if (!preliminary) saveMeasurement(delay, tone, true)
+  if (!preliminary) saveMeasurement(delay, tone, live)
   $('#reportCount').textContent = matches.length + (matches.length === 1 ? ' pair' : ' pairs') + ' matched · ' + tone
   $('#meanDelay').textContent = signedMs(delay)
   $('#reportDirection').textContent = describe(delay)
@@ -200,7 +191,9 @@ function showReport(matches, fps) {
     : adjustment(delay)
   const interval = fps > 0 ? 'At ' + fps.toFixed(1) + ' fps, frames are about ' + Math.round(1000 / fps) + ' ms apart.'
     : 'At 30 fps, frames are about 33 ms apart.'
-  $('#frameNote').textContent = interval + ' Frame timing and mic latency limit precision. Retest after adjusting. If you can’t reach 0 ms, favour slightly late audio over early audio.'
+  const limits = live ? interval + ' Frame timing and mic latency limit precision.'
+    : 'Frame timing, camera and microphone sync, and sound travel limit precision.'
+  $('#frameNote').textContent = limits + ' Retest after adjusting. If you can’t reach 0 ms, favour slightly late audio over early audio.'
   const excluded = outliers.filter(Boolean).length
   $('#outlierNote').hidden = !excluded
   $('#outlierNote').textContent = 'Average uses ' + (matches.length - excluded) + ' of ' + matches.length +
@@ -208,15 +201,15 @@ function showReport(matches, fps) {
   details.ontoggle = () => {
     if (!details.open) return
     details.ontoggle = null
-    showPlots(matches, summary, pitch, adjust)
+    showPlots(matches, summary, pitch, adjust, offset)
   }
   dialog.onclose = () => { details.ontoggle = null }
 }
 
-function showPlots(matches, { min, max, outliers }, pitch, adjust) {
+function showPlots(matches, { min, max, outliers }, pitch, adjust, offset) {
   const dialog = $('#report')
   const list = $('#matchList')
-  $('#plotNote').textContent = (offsets.live ? 'Offset ' + signedMs(offsets.live) +
+  $('#plotNote').textContent = (offset ? 'Offset ' + signedMs(offset) +
     ' applied to delays and graphs. ' : '') + 'Time from flash in ms. Positive means late audio, negative means early.'
   // Give every plot the same time scale, with the flash at zero.
   const span = Math.ceil((Math.max(Math.abs(adjust(min)), Math.abs(adjust(max))) + 75) / 250) * 250
@@ -236,7 +229,7 @@ function showPlots(matches, { min, max, outliers }, pitch, adjust) {
     canvas.setAttribute('role', 'img')
     canvas.setAttribute('aria-label', 'Flash at 0 ms, tone at ' + delta.textContent)
     list.append(heading, canvas)
-    const draw = signalGraph(canvas, match, offsets.live, span)
+    const draw = signalGraph(canvas, match, offset, span)
     return () => draw(match.frames, match.levels, match.origin, match.stepMs, match.flash + span,
       { flashTimes: [match.flash], toneTimes: [match.tone] })
   })
@@ -299,7 +292,6 @@ for (const button of document.querySelectorAll('[data-open]')) {
     openDialog($('#' + target))
   }
 }
-$('#done').onclick = () => $('#result').close()
 $('#closeReport').onclick = () => $('#report').close()
 $('#clear').onclick = () => {
   history = []
@@ -314,7 +306,7 @@ function state(name) {
   $('#capture').dataset.state = name
   $('#fitPreview').hidden = !live
   $('#start').hidden = $('#import').hidden = !idle || liveMode
-  $('#importWarning').hidden = !idle || liveMode || !/\biPhone\b/i.test(navigator.userAgent)
+  $('#importWarning').hidden = !idle || liveMode || !isIPhone
   $('#goLive').hidden = !idle || !liveMode
   $('#autoStop').hidden = !idle || !liveMode
   $('#editOffset').hidden = !idle
@@ -674,7 +666,8 @@ function setupAreaEditor() {
       return
     }
     state('idle')
-    if (!file.size || file.size > 120 * 1024 * 1024) return error('Choose a nonempty video up to 120 MB.')
+    const sizeError = videoSizeError(file.size)
+    if (sizeError) return error(sizeError)
     reviewFile = file
     imported = Boolean(options.imported)
     $('#conversionWarning').hidden = true
@@ -800,7 +793,7 @@ async function processVideo(file, options) {
     }, frequency.value, imported ? options.importRegion : detectionRegion, sensitivity, slowdown)
     if (!session.signal.aborted) {
       state('idle')
-      showResult(result, slowdown)
+      showReport(result.matches, { fps: result.fps, estimated: result.estimated, slowdown })
     }
   } catch (e) {
     if (!session.signal.aborted) {

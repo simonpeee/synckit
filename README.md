@@ -95,11 +95,11 @@ Tap **Start recording** and capture at least three flashes. Stop manually or wai
 
 After recording or importing, **Detection Area** opens before analysis. Each new import starts with the entire frame selected. Below the scrubber, Syncit shows the container, codec, encoded width × height and average playback frame rate when available. The container comes from the file metadata when recognized, so it may differ from the filename extension. To narrow detection, reduce the width and height and drag the purple box over a flash. **Full frame** restores the selection. Reopening the editor during analysis keeps your adjustments for that clip. Closing the preview without starting analysis discards the pending clip.
 
-For home theater measurements, use a recording of the actual screen and speakers. Imports are limited to four minutes of playback and 120 MB.
+For home theater measurements, use a recording of the actual screen and speakers. Imports are limited to four minutes of playback and 200 MB.
 
 ### iPhone Slo-mo
 
-Tap **Import video**, then **Choose File** to select the original. Importing from Photos will convert the clip to 30 fps. On iPhone, Syncit warns when it finds no Apple QuickTime metadata keys beginning with `com.apple.quicktime.camera`. Other videos can also lack these tags, so you can continue with the import.
+Tap **Import video**, then **Choose File** to select the original. Importing from Photos will convert the clip to 30 fps. Syncit warns on any device when an iPhone video lacks Apple camera tags. If the model is missing, Syncit uses an Apple segment identifier or an iPhone browser as a clue. Other videos can also lack these tags, so you can continue with the import.
 
 Syncit reads frame timing automatically. A converted file can lose the original frame timestamps. Import an original with sound for accurate timing. When track timing is unavailable, the results estimate the rate from sampled frames.
 
@@ -111,6 +111,6 @@ If the browser rejects the video during audio decoding, Syncit automatically ext
 
 ## Measurement and testing
 
-The analyzer compares timestamps of bright frames with tone onsets and reports the median of consistent pairs, rounded to 5 ms. This is display resolution. Actual accuracy depends on frame rate, camera and microphone synchronization, browser decoding, room acoustics and distance. The analyzer looks for delays within ±650 ms. For other repeating clips, keep delays below half the pulse interval to avoid matching the wrong flash.
+The analyzer compares timestamps of bright frames with tone onsets and reports the average of matched pairs after outlier filtering. Open **Match details** to review individual delays and graphs. Actual accuracy depends on frame rate, camera and microphone synchronization, browser decoding, room acoustics and distance. The analyzer looks for delays within ±650 ms. For other repeating clips, keep delays below half the pulse interval to avoid matching the wrong flash.
 
 Run `node --test` with Node.js 22 or later. Tests cover positive and negative offsets, noise, missing pulses, inconsistent readings and track start times. Run `python -m unittest discover -s tests` to check that the preview server serves every browser module and keeps local recordings private. To check a physical phone, repeat the measurement with a known receiver delay change and verify that the reading moves by approximately the same amount.

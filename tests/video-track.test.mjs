@@ -4,10 +4,17 @@ import { readFileSync } from 'node:fs'
 import { formatVideoDetails } from '../src/metadata.mjs'
 import { videoTrack, decodeFrames, fileVideoInfo, likelyConvertedSloMo } from '../src/video-track.mjs'
 import { measure } from '../src/detector.mjs'
-import { correctedDelay } from '../src/live.mjs'
-import { analyze, clipTones, measureVideo, maxPlaybackSeconds } from '../src/analyze.mjs'
+import { correctedDelay, matchSummary } from '../src/live.mjs'
+import { analyze, clipTones, measureVideo, maxPlaybackSeconds, videoSizeError } from '../src/analyze.mjs'
 
 const reference = readFileSync(new URL('../assets/sync-test.mp4', import.meta.url))
+
+test('video size accepts exactly 200 MB and rejects larger or empty files', () => {
+  const limit = 200 * 1024 * 1024
+  assert.equal(videoSizeError(limit), undefined)
+  assert.match(videoSizeError(limit + 1), /200 MB/)
+  assert.match(videoSizeError(0), /nonempty/)
+})
 
 test('copy all preserves video detail groups including collapsed identifiers', () => {
   const groups = [
@@ -45,10 +52,22 @@ test('iPhone warns when Apple camera tags are missing even on a QuickTime MOV', 
   const exported = { container: 'MOV', fps: 120, writingLibrary: 'Apple QuickTime', details: { tags } }
   assert.equal(likelyConvertedSloMo(exported, iphone), true)
   assert.equal(likelyConvertedSloMo({}, iphone), true)
-  assert.equal(likelyConvertedSloMo(exported, 'Mozilla/5.0 (Macintosh)'), false)
+  assert.equal(likelyConvertedSloMo(exported, 'Mozilla/5.0 (Macintosh)'), true)
   tags.set('com.apple.quicktime.camera.lens_model', 'iPhone Air back camera')
   assert.equal(likelyConvertedSloMo(exported, iphone), false)
+  assert.equal(likelyConvertedSloMo(exported, 'Mozilla/5.0 (Macintosh)'), false)
   assert.equal(likelyConvertedSloMo({ container: 'MP4', fps: 30, appleSegment: true, details: { tags } }, iphone), false)
+})
+
+test('desktop imports recognize Apple exports with a stripped model but respect an explicit device model', () => {
+  const desktop = 'Mozilla/5.0 (Windows NT 10.0)'
+  assert.equal(likelyConvertedSloMo({}, desktop), false)
+  assert.equal(likelyConvertedSloMo({ appleSegment: true }, desktop), true)
+  const tags = new Map([['com.apple.quicktime.model', 'iPad Pro']])
+  assert.equal(likelyConvertedSloMo({ appleSegment: true, details: { tags } }, desktop), false)
+  tags.clear()
+  tags.set('com.apple.quicktime.camera.lens_model', 'iPhone Air back camera')
+  assert.equal(likelyConvertedSloMo({ appleSegment: true, details: { tags } }, desktop), false)
 })
 
 test('video rate comes from the picture track independently of audio timing', () => {
@@ -128,6 +147,27 @@ test('240 fps decoding keeps each presentation timestamp and releases frames', a
   assert.equal(frames.length, count)
   assert.equal(frames[1].timeMs - frames[0].timeMs, 4.167)
   assert.equal(frames[240].timeMs - frames[0].timeMs, 1000)
+})
+
+test('import results retain graph samples and exclude a timing outlier from the average', () => {
+  const frames = Array.from({ length: 500 }, (_, i) => ({
+    timeMs: i * 10, light: i % 100 >= 50 && i % 100 < 60 ? 220 : 10
+  }))
+  const tones = [525, 1525, 2525, 3525, 4555]
+  const levels = new Float32Array(1000)
+  for (const tone of tones) levels[tone / 5] = .5
+  const plot = { origin: 0, stepMs: 5, frequency: 'any', minimumDb: -50, levels }
+  const { matches } = measureVideo(frames, tones, 50, 1, plot)
+  assert.equal(matches.length, 5)
+  assert.deepEqual(matchSummary(matches), {
+    average: 25, min: 25, max: 55, outliers: [false, false, false, false, true]
+  })
+  for (const match of matches) {
+    assert.equal(match.frames.find(frame => frame.timeMs === match.flash).light, 220)
+    assert.equal(match.levels[(match.tone - match.origin) / match.stepMs], .5)
+    assert.equal(match.frequency, 'any')
+    assert.equal(match.minimumDb, -50)
+  }
 })
 
 for (const fps of [120, 240]) {

@@ -1,13 +1,18 @@
-import { detectTones, measure, median } from './detector.mjs?v=0.54'
-import { audioStart } from './timing.mjs?v=0.54'
-import { extractAudio, decodePackets } from './audio-track.mjs?v=0.54'
-import { videoTrack, decodeFrames } from './video-track.mjs?v=0.54'
+import { detectTones, measure, median } from './detector.mjs?v=0.59'
+import { audioStart } from './timing.mjs?v=0.59'
+import { extractAudio, decodePackets } from './audio-track.mjs?v=0.59'
+import { videoTrack, decodeFrames } from './video-track.mjs?v=0.59'
 
 // A 30-second recording can have an eight-times-longer presentation timeline.
 export const maxPlaybackSeconds = 240
+const maxVideoMB = 200
+export function videoSizeError(size) {
+  if (!size || size > maxVideoMB * 1024 * 1024) return 'Choose a nonempty video up to ' + maxVideoMB + ' MB.'
+}
+
 export const durationError = 'Trim the video to four minutes of playback or less.'
 
-export async function decodeTones(file, signal, frequency = 1000, sensitivity, minimumDb, buffer, slowdown = 1) {
+export async function decodeTones(file, signal, frequency = 1000, sensitivity, minimumDb, buffer, slowdown = 1, plot) {
   const bytes = buffer ?? await file.arrayBuffer()
   const { offsetMs, trackMs, missing } = audioStart(bytes)
   if (missing) throw Error('This video has no audio track. Enable the microphone and record again, or import the original video with sound.')
@@ -47,6 +52,18 @@ export async function decodeTones(file, signal, frequency = 1000, sensitivity, m
     const first = Math.round(trimMs * rate / 1000)
     const end = Math.round((trimMs + editDurationMs) * rate / 1000)
     samples = samples.subarray(first, end)
+  }
+  if (plot) {
+    // Keep RMS levels in real time, independent of the pitch filter.
+    const size = Math.round(rate * .005)
+    const levels = new Float32Array(Math.floor(samples.length / size))
+    for (let i = 0; i < levels.length; i++) {
+      let energy = 0
+      for (let j = i * size; j < (i + 1) * size; j++) energy += samples[j] ** 2
+      levels[i] = Math.sqrt(energy / size)
+    }
+    Object.assign(plot, { origin: start / slowdown, stepMs: size * 1000 / rate / slowdown,
+      levels, frequency, minimumDb })
   }
   return clipTones(samples, rate, frequency, sensitivity, minimumDb, slowdown).map(ms => ms + start)
 }
@@ -140,19 +157,20 @@ function readFrames(video, signal, onProgress, region, fps) {
   })
 }
 
-export function measureVideo(frames, tones, sensitivity, slowdown = 1) {
+export function measureVideo(frames, tones, sensitivity, slowdown = 1, plot) {
   // Restore both clocks before filtering pulse widths and pairing onsets.
-  if (slowdown === 1) return measure(frames, tones, sensitivity)
+  if (slowdown === 1) return measure(frames, tones, sensitivity, undefined, plot)
   const corrected = frames.map(({ timeMs, light }) => ({ timeMs: timeMs / slowdown, light }))
   const onsets = tones.map(ms => ms / slowdown)
   // A short real-world flash can span many frames in a slow-motion export.
   const minimumMs = Math.max(30, 65 / slowdown)
-  return measure(corrected, onsets, sensitivity, minimumMs)
+  return measure(corrected, onsets, sensitivity, minimumMs, plot)
 }
 
 export async function analyze(file, video, signal, onProgress, frequency = 1000, region = defaultRegion, sensitivity = {}, slowdown = 1) {
   if (!video.requestVideoFrameCallback) throw Error('Video analysis needs a newer browser. Try an updated version of Safari.')
-  if (!file.size || file.size > 120 * 1024 * 1024) throw Error('Choose a nonempty video up to 120 MB.')
+  const sizeError = videoSizeError(file.size)
+  if (sizeError) throw Error(sizeError)
   const url = URL.createObjectURL(file)
   const local = new AbortController()
   const stop = () => local.abort()
@@ -175,11 +193,12 @@ export async function analyze(file, video, signal, onProgress, frequency = 1000,
       if (signal.aborted) throw signal.reason
     }
     // Audio decoding may detach bytes, so finish reading compressed video first.
+    const plot = {}
     const [frames, tones] = await Promise.all([
       decoded ?? readFrames(video, local.signal, onProgress, region, fps),
-      decodeTones(file, local.signal, frequency, sensitivity.tone, sensitivity.minimumDb, bytes, slowdown)
+      decodeTones(file, local.signal, frequency, sensitivity.tone, sensitivity.minimumDb, bytes, slowdown, plot)
     ])
-    const result = measureVideo(frames, tones, sensitivity.flash, slowdown)
+    const result = measureVideo(frames, tones, sensitivity.flash, slowdown, plot)
     if (fps) return { ...result, fps, estimated: false }
     const intervals = frames.slice(1).map((frame, i) => frame.timeMs - frames[i].timeMs)
     return { ...result, fps: 1000 / median(intervals.filter(ms => ms > 0)), estimated: true }

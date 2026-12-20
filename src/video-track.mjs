@@ -1,6 +1,6 @@
-import { mp4Reader } from './timing.mjs?v=0.54'
-import { readChunks } from './audio-track.mjs?v=0.54'
-import { readMetadata } from './metadata.mjs?v=0.54'
+import { mp4Reader } from './timing.mjs?v=0.59'
+import { readChunks } from './audio-track.mjs?v=0.59'
+import { readMetadata } from './metadata.mjs?v=0.59'
 
 const codecs = {
   avc1: 'H.264', avc3: 'H.264', hvc1: 'HEVC', hev1: 'HEVC',
@@ -20,11 +20,14 @@ function writingLibrary(reader, track) {
 }
 
 export function likelyConvertedSloMo(info, userAgent) {
-  if (!/\biPhone\b/i.test(userAgent)) return false
-  for (const [key] of info.details?.tags ?? []) {
+  let model = ''
+  for (const [key, value] of info.details?.tags ?? []) {
     if (/^com\.apple\.quicktime\.camera/i.test(key)) return false
+    if (/^(com\.apple\.quicktime\.model|©mod)$/i.test(key)) model = String(value ?? '').trim()
   }
-  return true
+  if (model) return /^iPhone/i.test(model)
+  // Photos exports can retain the segment track after stripping the model.
+  return Boolean(info.appleSegment) || /\biPhone\b/i.test(userAgent)
 }
 
 // Read just the movie metadata, including when it follows a large media payload.

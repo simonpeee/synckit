@@ -247,7 +247,7 @@ main:has([data-state="live"]) > .intro { display: none }
 #viewDetails svg { width: 16px }
 #fullArea { margin-left: auto }
 #importWarning, #conversionWarning { margin-top: 14px; padding: 10px 13px; background: var(--track); border-left: 3px solid var(--threshold); border-radius: 8px; font-size: 14px; line-height: 1.45; color: inherit }
-#conversionWarning { display: flex; gap: 10px; margin: 0 0 16px; border: 0 }
+#conversionWarning { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; border: 0 }
 #conversionWarning span:first-child {
   flex: none; width: 20px; height: 20px; border: 2px solid; border-radius: 50%;
   color: var(--threshold); font-weight: 700; text-align: center; line-height: 16px;

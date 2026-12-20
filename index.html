@@ -18,8 +18,8 @@
     applyAppearance()
     systemDark.addEventListener('change', applyAppearance)
   </script>
-  <link rel="stylesheet" href="src/style.css?v=0.54">
-  <script type="module" src="src/app.mjs?v=0.54"></script>
+  <link rel="stylesheet" href="src/style.css?v=0.58">
+  <script type="module" src="src/app.mjs?v=0.60"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -41,7 +41,7 @@
 
   <header>
     <div class="bar">
-      <h1 class="brand"><svg><use href="#logo"/></svg><span>Syncit <small class="version">v0.54</small></span></h1>
+      <h1 class="brand"><svg><use href="#logo"/></svg><span>Syncit <small class="version">v0.60</small></span></h1>
       <nav aria-label="Tools">
         <label class="appearance" title="Appearance">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 0 0 18Z"/></svg>
@@ -234,7 +234,7 @@
   <dialog class="scrollDialog" id="areaDialog" aria-labelledby="area-heading">
     <h2 id="area-heading">Detection Area</h2>
     <div class="dialogBody">
-      <p id="conversionWarning" role="alert" hidden><span aria-hidden="true">!</span><span>Possible Slo-mo conversion. Use <strong>Import video → Choose File</strong> for original timing.</span></p>
+      <p id="conversionWarning" role="alert" hidden><span aria-hidden="true">!</span><span>Video is possibly a slo-mo video that has been converted without proper timing. Use the original unconverted file for improved accuracy.<span id="iphoneImportHint" hidden> Use <strong>Import video → Choose File</strong> for original timing.</span></span></p>
       <h3 id="detectionHeading" hidden>Detection</h3>
       <div class="areaModes" role="group" aria-label="Box to move">
         <button id="moveDetection" aria-pressed="true">Detection</button>
@@ -331,6 +331,7 @@
         <strong id="meanDelay"></strong>
         <b id="reportDirection"></b>
         <span id="reportCount"></span>
+        <span id="videoFps" hidden></span>
       </div>
       <dl class="stats">
         <div><dt>Min</dt><dd id="minDelay"></dd></div>
@@ -349,21 +350,6 @@
       </details>
     </div>
     <button id="closeReport" class="primary">Done</button>
-  </dialog>
-  <dialog class="scrollDialog" id="result" aria-labelledby="result-heading">
-    <h2 id="result-heading">Test result</h2>
-    <div class="dialogBody" tabindex="0" role="region" aria-labelledby="result-heading">
-      <div class="reading">
-        <strong id="value"></strong>
-        <b id="direction"></b>
-        <span id="matches"></span>
-        <span id="videoFps"></span>
-      </div>
-      <h3>Suggested adjustment</h3>
-      <p id="advice"></p>
-      <p class="fine">This is an estimate. Camera timing and sound travel can affect the result. Test again after adjusting.</p>
-    </div>
-    <button class="primary" id="done">Done</button>
   </dialog>
 </body>
 </html>
