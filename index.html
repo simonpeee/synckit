@@ -18,8 +18,8 @@
     applyAppearance()
     systemDark.addEventListener('change', applyAppearance)
   </script>
-  <link rel="stylesheet" href="src/style.css?v=0.49">
-  <script type="module" src="src/app.mjs?v=0.50"></script>
+  <link rel="stylesheet" href="src/style.css?v=0.52">
+  <script type="module" src="src/app.mjs?v=0.52"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -41,7 +41,7 @@
 
   <header>
     <div class="bar">
-      <h1 class="brand"><svg><use href="#logo"/></svg><span>Syncit <small class="version">v0.51</small></span></h1>
+      <h1 class="brand"><svg><use href="#logo"/></svg><span>Syncit <small class="version">v0.52</small></span></h1>
       <nav aria-label="Tools">
         <label class="appearance" title="Appearance">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 0 0 18Z"/></svg>
@@ -231,60 +231,64 @@
     </div>
   </dialog>
 
-  <dialog id="areaDialog" aria-labelledby="area-heading">
+  <dialog class="scrollDialog" id="areaDialog" aria-labelledby="area-heading">
     <h2 id="area-heading">Detection Area</h2>
-    <p id="conversionWarning" role="alert" hidden><strong>Apple camera metadata missing.</strong> This may be a converted Slo-mo video. To preserve the original timing, close this preview and select <strong>Import video → Choose File</strong>.</p>
-    <div class="areaModes" role="group" aria-label="Box to move">
-      <button id="moveDetection" aria-pressed="true">Detection</button>
-      <button id="movePreview" aria-pressed="false">16:9 Preview</button>
-    </div>
-    <p class="fine" id="areaHelp"></p>
-    <div id="areaSurface" tabindex="0" role="group" aria-label="Move the selected box with the arrow keys" aria-describedby="areaHelp">
-      <canvas id="areaImage" width="640" height="360"></canvas>
-      <video id="areaVideo" playsinline muted preload="auto" disablepictureinpicture hidden></video>
-      <div id="previewCrop"></div>
-      <div id="selection"></div>
-    </div>
-    <div id="clipControls" hidden>
-      <button id="playClip" aria-label="Play preview">
-        <svg viewBox="0 0 24 24"><use href="#play"/></svg>
-        <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg>
-      </button>
-      <input type="range" id="clipPosition" min="0" max="1" step="0.001" value="0" aria-label="Video position">
-      <span id="clipTime"></span>
-    </div>
-    <div id="detectionTools">
-      <div class="areaTools">
-        <button id="defaultArea">Default</button>
-        <button id="fullArea">Full preview</button>
+    <div class="dialogBody">
+      <p id="conversionWarning" role="alert" hidden><span aria-hidden="true">!</span><span>This may be a converted Slo-mo video. To preserve the original timing, close this preview and select <strong>Import video → Choose File</strong>.</span></p>
+      <h3 id="detectionHeading" hidden>Detection</h3>
+      <div class="areaModes" role="group" aria-label="Box to move">
+        <button id="moveDetection" aria-pressed="true">Detection</button>
+        <button id="movePreview" aria-pressed="false">16:9 Preview</button>
       </div>
-      <label class="dimension">Width <input type="range" id="areaWidth" min="5" max="100"><output for="areaWidth"></output></label>
-      <label class="dimension">Height <input type="range" id="areaHeight" min="5" max="100"><output for="areaHeight"></output></label>
-    </div>
-    <div id="previewTools" hidden>
-      <div class="areaTools">
-        <button id="followArea">Follow detection</button>
-        <button id="centerPreview">Center</button>
+      <p class="fine" id="areaHelp"></p>
+      <div id="areaSurface" tabindex="0" role="group" aria-label="Move the selected box with the arrow keys" aria-describedby="areaHelp">
+        <canvas id="areaImage" width="640" height="360"></canvas>
+        <video id="areaVideo" playsinline muted preload="auto" disablepictureinpicture hidden></video>
+        <div id="previewCrop"></div>
+        <div id="selection"></div>
       </div>
-      <label class="dimension">Zoom <input type="range" id="previewZoom" min="100" max="300" value="100"><output for="previewZoom"></output></label>
+      <div id="clipControls" hidden>
+        <button id="playClip" aria-label="Play preview">
+          <svg viewBox="0 0 24 24"><use href="#play"/></svg>
+          <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg>
+        </button>
+        <input type="range" id="clipPosition" min="0" max="1" step="0.001" value="0" aria-label="Video position">
+        <span id="clipTime"></span>
+      </div>
+      <div id="detectionTools">
+        <div class="areaTools">
+          <button id="defaultArea">Default</button>
+          <button id="fullArea">Full preview</button>
+        </div>
+        <label class="dimension">Width <input type="range" id="areaWidth" min="5" max="100"><output for="areaWidth"></output></label>
+        <label class="dimension">Height <input type="range" id="areaHeight" min="5" max="100"><output for="areaHeight"></output></label>
+      </div>
+      <div id="previewTools" hidden>
+        <div class="areaTools">
+          <button id="followArea">Follow detection</button>
+          <button id="centerPreview">Center</button>
+        </div>
+        <label class="dimension">Zoom <input type="range" id="previewZoom" min="100" max="300" value="100"><output for="previewZoom"></output></label>
+      </div>
+      <h3 id="videoHeading" hidden>Video Details</h3>
+      <div id="clipInfo" hidden>
+        <div><span id="clipFormat"></span><span id="clipSize"></span></div>
+        <span id="clipFps" class="fine"></span><span id="clipBitrate" class="fine"></span>
+        <button id="viewDetails" aria-haspopup="dialog" hidden>
+          View all details
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        </button>
+      </div>
+      <label id="speedRow" class="dimension" hidden>Clip speed
+        <select id="clipSpeed">
+          <option value="1">Normal</option>
+          <option value="2">½ speed</option>
+          <option value="4">¼ speed (120 → 30 fps)</option>
+          <option value="8">⅛ speed (240 → 30 fps)</option>
+        </select>
+      </label>
+      <p class="fine" id="areaNote"></p>
     </div>
-    <div id="clipInfo" hidden>
-      <div><span id="clipFormat"></span><span id="clipSize"></span></div>
-      <span id="clipFps" class="fine"></span><span id="clipBitrate" class="fine"></span>
-      <button id="viewDetails" aria-haspopup="dialog" hidden>
-        Video details
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
-      </button>
-    </div>
-    <label id="speedRow" class="dimension" hidden>Clip speed
-      <select id="clipSpeed">
-        <option value="1">Normal</option>
-        <option value="2">½ speed</option>
-        <option value="4">¼ speed (120 → 30 fps)</option>
-        <option value="8">⅛ speed (240 → 30 fps)</option>
-      </select>
-    </label>
-    <p class="fine" id="areaNote"></p>
     <button id="applyArea" class="primary">Apply changes</button>
   </dialog>
 
