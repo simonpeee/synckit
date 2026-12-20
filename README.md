@@ -24,9 +24,10 @@ For a local test on trusted Wi-Fi, run `python serve.py --bind 0.0.0.0` and open
 
 ## Measure sync
 
-1. Open the [YouTube test playlist](https://www.youtube.com/playlist?list=PLIxHBGKz85oY) and play a video with repeating flashes and tones through your TV and speakers.
-2. Select the matching tone frequency in Syncit or choose **Any** if unsure. From your seat, aim at the TV and choose **Video** or **Live**.
-3. If audio is early, increase audio delay. If it is late, reduce audio delay, bypass sound processing or increase video delay. Measure again to confirm.
+1. **Calibrate Live first.** Clear the **Calibration offset**, set the tone to **Any** and choose **6** or **10** matches under **Auto stop**. Frame the point of contact in **Detection Area**. Tap **Start live**, then repeatedly snap a clapperboard shut or tap a light-coloured object on a dark surface until capture stops. Use the summary **Average** as your **Calibration offset**.
+2. Open the [YouTube test playlist](https://www.youtube.com/playlist?list=PLIxHBGKz85oY) and play a video with repeating flashes and tones through your TV and speakers.
+3. Select the matching tone frequency in Syncit or choose **Any** if unsure. From your seat, frame the flashing part of the TV in **Detection Area** and measure in the mode you calibrated.
+4. If audio is early, increase audio delay. If it is late, reduce audio delay, bypass sound processing or increase video delay. Measure again to confirm.
 
 ### Detection Area
 
@@ -38,7 +39,7 @@ The standby, Live and recording viewers use a 16:9 frame. **Detection Area** is 
 
 ### Calibration offset
 
-Before starting, select **Live** or **Video** and tap **Calibration offset**. Clear the offset before measuring a known synchronized event. Enter the measured delay in milliseconds and choose **Early** or **Late**. For example, if your reference measured 30 ms late, a subsequent reading of 45 ms late becomes 15 ms late.
+Clear the offset before calibrating. For **Live**, use the **Average** reported after **Auto stop** at 6 or 10 matches. For **Video**, measure a known synchronized event in a recording. Enter the delay in milliseconds without the sign, choose **Early** for negative values or **Late** for positive values, then tap **Save offset**. For example, an average of +30 ms means you enter 30 and choose **Late**. A subsequent reading of 45 ms late becomes 15 ms late.
 
 Each mode saves its own offset on this device. The correction applies to displayed delays, adjustment advice and new History entries. Live and summary graphs shift the microphone trace and tone markers left for a Late offset or right for an Early offset. Flash timing stays fixed. Changing the offset leaves previous results unchanged.
 
@@ -50,7 +51,7 @@ Use **Min level** under the Live graph to move the dashed orange line above the 
 
 ### Live
 
-Open the app over HTTPS on your phone. **Live** and **Any** frequency are selected by default. Tap **Start live** and allow the microphone and camera. Keep the page visible. The app compares screen brightness and microphone levels continuously without saving a video. A preliminary estimate appears after one pair. Three consistent pairs are needed to save a measurement.
+Open the app on your phone. **Live** and **Any** frequency are selected by default. Tap **Start live** and allow the microphone and camera. Keep the page visible. The app compares screen brightness and microphone levels continuously without saving a video. A preliminary estimate appears after one pair. Three consistent pairs are needed to save a measurement.
 
 You can switch tone frequencies during Live. The graph and delay estimate start fresh for the new frequency. Session counts continue until you tap **Reset**.
 
@@ -70,7 +71,7 @@ Live requests a 16:9 camera feed. The preview fills the viewfinder, cropping aro
 
 Flash, tone and match totals accumulate throughout the session until you tap **Reset**. The delay estimate uses up to five recent flashes and expires if the signal stops. Tap **Reset** after adjusting the receiver. **Stop live** saves a stable reading in History. **Cancel** discards it. Camera preview and microphone buffering can bias a live reading, so confirm small adjustments with Video.
 
-The live graph shows the last four seconds, with the newest samples on the right. Purple uses the left axis for brightness in the selected detection area (0–100%). Teal uses the right axis for microphone level (−80 to 0 dBFS, relative to digital full scale). The mic line responds to all sound. The numeric readout holds the highest short-window level for half a second. Dots mark detected flashes and matching tones. A teal dot to the right of its purple partner means audio arrived late. **Reset** clears both traces.
+The live graph shows the last four seconds, with the newest samples on the right. Purple uses the left axis for brightness in the selected detection area (0–100%). Pink uses the right axis for microphone level (−80 to 0 dBFS, relative to digital full scale). The mic line responds to all sound. The numeric readout holds the highest short-window level for half a second. Dots mark detected flashes and matching tones. A pink dot to the right of its purple partner means audio arrived late. **Reset** clears both traces.
 
 #### Live diagnostics
 

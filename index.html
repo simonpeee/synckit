@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f7f7fb">
   <title>Syncit</title>
-  <link rel="stylesheet" href="src/style.css?v=0.19">
-  <script type="module" src="src/app.mjs?v=0.20"></script>
+  <link rel="stylesheet" href="src/style.css?v=0.21">
+  <script type="module" src="src/app.mjs?v=0.23"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -28,7 +28,7 @@
 
   <header>
     <div class="bar">
-      <h1 class="brand"><svg><use href="#logo"/></svg><span>Syncit <small class="version">v0.20</small></span></h1>
+      <h1 class="brand"><svg><use href="#logo"/></svg><span>Syncit <small class="version">v0.24</small></span></h1>
       <nav aria-label="Tools">
         <button data-open="history"><svg><use href="#clock"/></svg>History</button>
         <button data-open="guide"><svg><use href="#help"/></svg>Guide</button>
@@ -242,11 +242,13 @@
   <dialog id="guide" aria-labelledby="guide-heading">
     <h2 id="guide-heading">How to test sync</h2>
     <ol>
+      <li><strong>Calibrate Live first.</strong>Clear the Calibration offset, set the tone to Any and choose 6 or 10 matches under Auto stop. Frame the point of contact in Detection Area. Tap Start live, then repeatedly snap a clapperboard shut or tap a light-coloured object on a dark surface until capture stops.</li>
+      <li><strong>Save the summary average.</strong>Under Calibration offset, enter the Average in milliseconds without the sign. Choose Late for a positive value or Early for a negative value, then tap Save offset.</li>
       <li><strong>Play a test video on your TV.</strong>Choose a video with repeating flashes and tones from the YouTube playlist. Match the tone frequency in Syncit or choose Any if you’re unsure.</li>
       <li><strong>Measure from your seat.</strong>Use Detection Area to frame the flashing part of the TV. Video lets you record or import from Photos. In Live, the mic line shows all sound and dots mark selected tones. Stop live to save after three matches.</li>
-      <li><strong>Adjust and check again.</strong>Follow the suggested change on your receiver or TV, then repeat the test with the same input and sound mode.</li>
+      <li><strong>Adjust and check again.</strong>Follow the suggested change on your receiver or TV, then repeat the test with the same input and sound mode. Aim for 0 ms. If you can’t get an exact match, choose the setting that leaves audio slightly late rather than early.</li>
     </ol>
-    <p>Live requires camera and microphone access over HTTPS. Preview latency can affect the estimate. Confirm with Video and keep the expected offset within ±650 ms.</p>
+    <p>Allow camera and microphone access for Live. Preview latency can affect the estimate. Confirm with Video and keep the expected offset within ±650 ms.</p>
     <a class="primary" href="https://www.youtube.com/playlist?list=PLIxHBGKz85oY" target="_blank" rel="noopener noreferrer"><svg><use href="#play"/></svg>Open YouTube playlist</a>
   </dialog>
   <dialog id="history" aria-labelledby="history-heading">

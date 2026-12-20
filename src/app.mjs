@@ -72,8 +72,9 @@ function displayOffset() {
   $('#offsetValue').textContent = signedMs(value)
   $('#offsetAmount').value = Math.abs(value)
   $('#offsetDirection').value = value < 0 ? '-1' : '1'
-  $('#offsetHelp').textContent = 'For ' + (liveMode ? 'Live' : 'Video') +
-    ', first measure a known in-sync event with the offset at zero. Enter the result and choose whether audio was early or late.'
+  $('#offsetHelp').textContent = liveMode
+    ? 'Clear the offset, choose Any and set Auto stop to 6 or 10 matches. Measure a known in-sync event repeatedly. Enter the summary Average without the sign and choose Late (+) or Early (−).'
+    : 'For Video, first measure a known in-sync event with the offset at zero. Enter the result and choose whether audio was early or late.'
 }
 function saveOffset(value) {
   offsets[liveMode ? 'live' : 'video'] = value

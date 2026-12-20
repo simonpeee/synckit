@@ -97,7 +97,7 @@ main {
 #tuningCounts { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums }
 #capture, #report {
   --flash: var(--purple);
-  --sound: #008279;
+  --sound: #f02c79;
 }
 #livePanel {
   margin-top: 14px; padding: 9px 18px 16px; border-radius: 18px; border: 1px solid var(--border); background: white;
@@ -235,7 +235,7 @@ main:has([data-state="live"]) > .intro { display: none }
   background: var(--flash); border: 1px solid #ffffff80; border-radius: 20px;
   box-shadow: 0 1px 5px #0003; width: 73px; height: 32px; font-size: 13px; font-weight: 650;
 }
-#toneIndicator { background: var(--sound) }
+#toneIndicator { background: #008279 }
 .indicators svg { width: 15px; height: 15px }
 .indicators .active { visibility: visible }
 @media (max-width: 650px), (orientation: landscape) and (max-height: 520px) {
