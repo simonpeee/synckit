@@ -7,7 +7,7 @@ import { videoTrack, decodeFrames } from './video-track.mjs?v=0.31'
 export const maxPlaybackSeconds = 240
 export const durationError = 'Trim the video to four minutes of playback or less.'
 
-export async function decodeTones(file, signal, frequency = 1000, sensitivity, minimumDb, buffer) {
+export async function decodeTones(file, signal, frequency = 1000, sensitivity, minimumDb, buffer, slowdown = 1, section) {
   const bytes = buffer ?? await file.arrayBuffer()
   const { offsetMs, trackMs, missing } = audioStart(bytes)
   if (missing) throw Error('This video has no audio track. Enable the microphone and record again, or import the original video with sound.')
@@ -39,8 +39,23 @@ export async function decodeTones(file, signal, frequency = 1000, sensitivity, m
     }
   }
   if (signal?.aborted) throw signal.reason
-  return detectTones(samples ?? audio.getChannelData(0), rate ?? audio.sampleRate, frequency, sensitivity, minimumDb)
-    .map(ms => ms + start)
+  samples ??= audio.getChannelData(0)
+  rate ??= audio.sampleRate
+  if (section) {
+    const first = Math.max(0, Math.floor((section.start - start / 1000) * rate))
+    const end = section.end == null ? samples.length : Math.max(0, Math.ceil((section.end - start / 1000) * rate))
+    samples = samples.subarray(first, end)
+    start += first * 1000 / rate
+  }
+  return clipTones(samples, rate, frequency, sensitivity, minimumDb, slowdown).map(ms => ms + start)
+}
+
+export function clipTones(samples, rate, frequency, sensitivity, minimumDb, slowdown) {
+  // Some exports preserve pitch. Others stretch the waveform along with the picture.
+  const tones = detectTones(samples, rate, frequency, sensitivity, minimumDb)
+  if (slowdown === 1 || tones.length >= 3) return tones
+  const restored = detectTones(samples, rate * slowdown, frequency, sensitivity, minimumDb)
+  return restored.length > tones.length ? restored.map(ms => ms * slowdown) : tones
 }
 
 export const defaultRegion = Object.freeze({ x: .3, y: .35, width: .4, height: .3 })
@@ -119,14 +134,20 @@ function readFrames(video, signal, onProgress, region, fps) {
   })
 }
 
-export function measureVideo(frames, tones, sensitivity, slowdown = 1) {
+export function measureVideo(frames, tones, sensitivity, slowdown = 1, section) {
+  if (section) {
+    const startMs = section.start * 1000
+    const endMs = (section.end ?? Infinity) * 1000
+    frames = frames.filter(frame => frame.timeMs >= startMs && frame.timeMs < endMs)
+    tones = tones.filter(ms => ms >= startMs && ms < endMs)
+  }
   // Restore both clocks before filtering pulse widths and pairing onsets.
   if (slowdown === 1) return measure(frames, tones, sensitivity)
   return measure(frames.map(({ timeMs, light }) => ({ timeMs: timeMs / slowdown, light })),
     tones.map(ms => ms / slowdown), sensitivity)
 }
 
-export async function analyze(file, video, signal, onProgress, frequency = 1000, region = defaultRegion, sensitivity = {}, slowdown = 1) {
+export async function analyze(file, video, signal, onProgress, frequency = 1000, region = defaultRegion, sensitivity = {}, slowdown = 1, section) {
   if (!video.requestVideoFrameCallback) throw Error('Video analysis needs a newer browser. Try an updated version of Safari.')
   if (!file.size || file.size > 120 * 1024 * 1024) throw Error('Choose a nonempty video up to 120 MB.')
   const url = URL.createObjectURL(file)
@@ -153,9 +174,9 @@ export async function analyze(file, video, signal, onProgress, frequency = 1000,
     // Audio decoding may detach bytes, so finish reading compressed video first.
     const [frames, tones] = await Promise.all([
       decoded ?? readFrames(video, local.signal, onProgress, region, fps),
-      decodeTones(file, local.signal, frequency, sensitivity.tone, sensitivity.minimumDb, bytes)
+      decodeTones(file, local.signal, frequency, sensitivity.tone, sensitivity.minimumDb, bytes, slowdown, section)
     ])
-    const result = measureVideo(frames, tones, sensitivity.flash, slowdown)
+    const result = measureVideo(frames, tones, sensitivity.flash, slowdown, section)
     if (fps) return { ...result, fps, estimated: false }
     const intervals = frames.slice(1).map((frame, i) => frame.timeMs - frames[i].timeMs)
     return { ...result, fps: 1000 / median(intervals.filter(ms => ms > 0)), estimated: true }

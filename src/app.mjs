@@ -1,4 +1,4 @@
-import { analyze, defaultRegion, fitRegion, maxPlaybackSeconds, durationError } from './analyze.mjs?v=0.31'
+import { analyze, defaultRegion, fitRegion, maxPlaybackSeconds, durationError } from './analyze.mjs?v=0.36'
 import { correctedDelay, LiveSession, matchSummary, monitor, openCapture, previewCrop, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.29'
 
 const $ = selector => document.querySelector(selector)
@@ -51,6 +51,11 @@ $('#finishTuning').onclick = () => $('#sensitivityDialog').close()
 
 const region = { ...defaultRegion }
 const areaDialog = $('#areaDialog')
+let importRegion = { ...defaultRegion }
+try {
+  const saved = JSON.parse(localStorage.getItem('syncit-import-area'))
+  if (saved) importRegion = fitRegion(saved)
+} catch { /* Use the center until an import area is saved. */ }
 let previewFocus = null
 try {
   const saved = JSON.parse(localStorage.getItem('syncit-preview-focus'))
@@ -399,6 +404,9 @@ function setupAreaEditor() {
   const apply = $('#applyArea')
   let draft, drag, focus, crop, editingPreview, sourceWidth, sourceHeight
   let reviewFile, clipUrl, findingEnd
+  let imported = false
+  let section
+  const fullFrame = { x: 0, y: 0, width: 1, height: 1 }
 
   function selectBox(isPreview) {
     editingPreview = isPreview
@@ -407,7 +415,9 @@ function setupAreaEditor() {
     $('#movePreview').setAttribute('aria-pressed', String(isPreview))
     $('#detectionTools').hidden = isPreview
     $('#previewTools').hidden = !isPreview
-    $('#areaHelp').textContent = isPreview
+    $('#areaHelp').textContent = imported
+      ? 'Drag the purple box over the flash.'
+      : isPreview
       ? 'Drag the teal frame to move the preview. Zoom in for more room to pan.'
       : 'Drag the purple box inside the teal preview. Width and height are percentages of the preview.'
   }
@@ -415,7 +425,7 @@ function setupAreaEditor() {
   $('#movePreview').onclick = () => selectBox(true)
 
   function render(area) {
-    crop = previewCrop(sourceWidth, sourceHeight, area, focus)
+    crop = imported ? fullFrame : previewCrop(sourceWidth, sourceHeight, area, focus)
     draft = fitRegion(area, crop)
     const { width, height } = surface.getBoundingClientRect()
     drawRegion($('#previewCrop'), crop, width, height)
@@ -492,16 +502,49 @@ function setupAreaEditor() {
   $('#fullArea').onclick = () => positionDetection(crop)
   function openEditor() {
     focus = previewFocus
+    $('.areaModes').hidden = $('#previewCrop').hidden = imported
+    $('#fullArea').textContent = imported ? 'Full frame' : 'Full preview'
     selectBox(false)
     areaDialog.returnValue = ''
     areaDialog.showModal()
     areaDialog.scrollTop = 0
-    render(region)
+    render(imported ? importRegion : region)
+  }
+  function updateSection() {
+    const slow = imported && clipSpeed.value !== '1'
+    $('#slowSection').hidden = !slow
+    $('#areaNote').hidden = slow
+    if (!imported || position.disabled) return
+    const end = section.end ?? Number(position.max)
+    $('#sectionTimes').textContent = section.start.toFixed(2) + ' – ' + end.toFixed(2) + ' s'
+    updateMarks()
+    $('#areaNote').textContent = 'Use Normal for real-time originals. For iPhone Slo-mo exports, choose the slower clip speed above.'
+  }
+  clipSpeed.onchange = updateSection
+  $('#markStart').onclick = () => {
+    clip.pause()
+    section.start = position.valueAsNumber
+    updateSection()
+  }
+  $('#markEnd').onclick = () => {
+    clip.pause()
+    section.end = position.valueAsNumber
+    updateSection()
+  }
+  $('#resetSection').onclick = () => {
+    section = { start: 0 }
+    updateSection()
+  }
+  function updateMarks() {
+    if ($('#slowSection').hidden) return
+    $('#markStart').disabled = position.valueAsNumber >= (section.end ?? Number(position.max))
+    $('#markEnd').disabled = position.valueAsNumber <= section.start
   }
   function updateClipTime() {
     const elapsed = position.valueAsNumber.toFixed(3)
     $('#clipTime').textContent = elapsed + ' / ' + Number(position.max).toFixed(2) + ' s'
     position.setAttribute('aria-valuetext', elapsed + ' seconds')
+    updateMarks()
   }
   function updateDuration() {
     if (!reviewFile || !Number.isFinite(clip.duration) || clip.duration <= 0) return
@@ -512,9 +555,7 @@ function setupAreaEditor() {
     }
     position.max = clip.duration
     position.disabled = false
-    if (clip.duration > 30) {
-      $('#areaNote').textContent = 'Slow motion? If 10 seconds plays for 40 seconds, choose ¼ speed. For 80 seconds, choose ⅛ speed. Use a constant speed throughout.'
-    }
+    updateSection()
     updateClipTime()
   }
   clip.ondurationchange = updateDuration
@@ -523,7 +564,7 @@ function setupAreaEditor() {
     sourceWidth = clip.videoWidth
     sourceHeight = clip.videoHeight
     if (!sourceWidth || !sourceHeight) return clip.onerror()
-    render(region)
+    render(imported ? importRegion : region)
     play.disabled = apply.disabled = false
     $('#areaNote').textContent = 'Scrub to a flash. The whole clip is analyzed.'
     // MediaRecorder WebM files may omit duration until a seek reaches the end.
@@ -562,17 +603,19 @@ function setupAreaEditor() {
     play.classList.toggle('playing', !clip.paused)
     play.setAttribute('aria-label', clip.paused ? 'Play preview' : 'Pause preview')
   }
-  function review(file, slowdown = 1) {
+  function review(file, options = {}) {
     if (areaDialog.open) {
       areaDialog.addEventListener('close', () => {
-        if (!document.hidden) review(file, slowdown)
+        if (!document.hidden) review(file, options)
       }, { once: true })
       return
     }
     state('idle')
     if (!file.size || file.size > 120 * 1024 * 1024) return error('Choose a nonempty video up to 120 MB.')
     reviewFile = file
-    clipSpeed.value = String(slowdown)
+    imported = Boolean(options.imported)
+    section = { start: 0, ...options.section }
+    clipSpeed.value = String(options.slowdown ?? 1)
     $('#speedRow').hidden = false
     sourceWidth = 640
     sourceHeight = 360
@@ -580,6 +623,7 @@ function setupAreaEditor() {
     clip.hidden = $('#clipControls').hidden = false
     position.value = 0
     position.disabled = play.disabled = apply.disabled = true
+    updateSection()
     $('#clipTime').textContent = ''
     $('#areaNote').textContent = 'Loading preview…'
     apply.textContent = 'Start analysis'
@@ -591,7 +635,7 @@ function setupAreaEditor() {
     if (current?.file) {
       const file = current.file
       current.abort()
-      return review(file, current.slowdown)
+      return review(file, current.options)
     }
     const source = preview
     const ready = source.readyState >= 2 && source.videoWidth
@@ -607,6 +651,12 @@ function setupAreaEditor() {
     openEditor()
   }
   $('#applyArea').onclick = () => {
+    if (imported) {
+      importRegion = { ...draft }
+      try { localStorage.setItem('syncit-import-area', JSON.stringify(importRegion)) } catch {}
+      areaDialog.close('apply')
+      return
+    }
     const changed = Object.keys(region).some(key => region[key] !== draft[key])
     if (focus !== previewFocus && current?.monitor) {
       fillPreview = true
@@ -624,16 +674,20 @@ function setupAreaEditor() {
     image.width = 0
     if (!reviewFile) return
     const file = reviewFile
+    const slowdown = Number(clipSpeed.value)
+    const options = { imported, slowdown, section: imported && slowdown > 1 ? section : undefined }
+    imported = false
     reviewFile = null
     findingEnd = false
     clip.pause()
     clip.removeAttribute('src')
     clip.load()
     URL.revokeObjectURL(clipUrl)
-    clip.hidden = $('#clipControls').hidden = $('#speedRow').hidden = true
+    clip.hidden = $('#clipControls').hidden = $('#speedRow').hidden = $('#slowSection').hidden = true
+    $('#areaNote').hidden = false
     image.hidden = apply.disabled = false
     apply.textContent = 'Apply changes'
-    if (areaDialog.returnValue === 'apply' && !document.hidden) processVideo(file, Number(clipSpeed.value))
+    if (areaDialog.returnValue === 'apply' && !document.hidden) processVideo(file, options)
   }
   return review
 }
@@ -648,16 +702,17 @@ function error(message, camera = false) {
   $('#notice').hidden = false
 }
 
-async function processVideo(file, slowdown) {
+async function processVideo(file, options) {
+  const { imported, slowdown, section } = options
   const session = current = new AbortController()
   session.file = file
-  session.slowdown = slowdown
+  session.options = options
   state('analyzing')
   try {
     const result = await analyze(file, $('#scan'), session.signal, (progress, fps) => {
       if (fps) $('#activity').textContent = 'Analyzing ' + formatFps(fps) + ' video…'
       $('progress').value = progress
-    }, frequency.value, detectionRegion, sensitivity, slowdown)
+    }, frequency.value, imported ? importRegion : detectionRegion, sensitivity, slowdown, section)
     if (!session.signal.aborted) {
       state('idle')
       showResult(result, slowdown)
@@ -888,7 +943,7 @@ for (const input of [$('#file'), $('#camera')]) {
   input.onchange = () => {
     const file = input.files[0]
     input.value = ''
-    if (file) reviewVideo(file)
+    if (file) reviewVideo(file, { imported: input.id === 'file' })
   }
 }
 window.addEventListener('pagehide', () => {

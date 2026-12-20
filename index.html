@@ -18,8 +18,8 @@
     applyAppearance()
     systemDark.addEventListener('change', applyAppearance)
   </script>
-  <link rel="stylesheet" href="src/style.css?v=0.34">
-  <script type="module" src="src/app.mjs?v=0.34"></script>
+  <link rel="stylesheet" href="src/style.css?v=0.36">
+  <script type="module" src="src/app.mjs?v=0.36"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -41,7 +41,7 @@
 
   <header>
     <div class="bar">
-      <h1 class="brand"><svg><use href="#logo"/></svg><span>Syncit <small class="version">v0.35</small></span></h1>
+      <h1 class="brand"><svg><use href="#logo"/></svg><span>Syncit <small class="version">v0.36</small></span></h1>
       <nav aria-label="Tools">
         <label class="appearance" title="Appearance">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 0 0 18Z"/></svg>
@@ -153,7 +153,7 @@
         <button id="finish" class="primary" hidden><svg><use href="#stop"/></svg>Stop &amp; analyze</button>
         <button id="cancel" class="secondary" hidden>Cancel</button>
       </div>
-      <input type="file" id="file" accept="video/*" hidden>
+      <input type="file" id="file" accept="video/*,video/quicktime,.mov,.mp4,.m4v" hidden>
       <input type="file" id="camera" accept="video/*" capture="environment" hidden>
       <div id="notice" role="alert" hidden>
         <p></p><button id="native" hidden>Use device camera</button>
@@ -270,10 +270,19 @@
       <select id="clipSpeed">
         <option value="1">Normal</option>
         <option value="2">½ speed</option>
-        <option value="4">¼ speed</option>
-        <option value="8">⅛ speed</option>
+        <option value="4">¼ speed (120 → 30 fps)</option>
+        <option value="8">⅛ speed (240 → 30 fps)</option>
       </select>
     </label>
+    <div id="slowSection" hidden>
+      <p class="fine">Scrub and mark a steady slow section with at least three flashes. Skip speed transitions.</p>
+      <div class="areaTools">
+        <button id="markStart">Set start</button>
+        <button id="markEnd">Set end</button>
+        <button id="resetSection">Whole clip</button>
+      </div>
+      <output id="sectionTimes" class="fine"></output>
+    </div>
     <p class="fine" id="areaNote"></p>
     <button id="applyArea" class="primary">Apply changes</button>
   </dialog>
@@ -285,7 +294,8 @@
         <li><strong>Calibrate Live first.</strong>Clear the Calibration offset, set the tone to Any and choose 6 or 10 matches under Auto stop. Frame the point of contact in Detection Area. Tap Start live, then repeatedly snap a clapperboard shut or tap a light-coloured object on a dark surface until capture stops.</li>
         <li><strong>Save the summary average.</strong>Under Calibration offset, enter the Average in milliseconds without the sign. Choose Late for a positive value or Early for a negative value, then tap Save offset.</li>
         <li><strong>Play a test video on your TV.</strong>Choose a video with repeating flashes and tones from the YouTube playlist. Match the tone frequency in Syncit or choose Any if you’re unsure.</li>
-        <li><strong>Measure from your seat.</strong>In Video, record or import a clip, scrub to a flash and fit the purple box over it. Tap Start analysis to measure the whole clip. In Live, use Detection Area to frame the flash and stop after at least three matches.</li>
+        <li><strong>Measure from your seat.</strong>In Live, use Detection Area to frame the flash and stop after at least three matches. In Video, record or import a clip, scrub to a flash and fit the purple box over it.</li>
+        <li><strong>Check Video playback speed.</strong>Keep Normal for real-time clips. For iPhone Slo-mo played at 30 fps, choose ¼ speed for 120 fps or ⅛ speed for 240 fps. Use Set start and Set end to isolate at least three flashes at a steady speed. Tap Start analysis.</li>
         <li><strong>Adjust and check again.</strong>Follow the suggested change on your receiver or TV, then repeat the test with the same input and sound mode. Aim for 0 ms. If you can’t get an exact match, choose the setting that leaves audio slightly late rather than early.</li>
       </ol>
       <p>Allow camera and microphone access for Live. Preview latency can affect the estimate. Confirm with Video and keep the expected offset within ±650 ms.</p>

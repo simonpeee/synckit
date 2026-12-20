@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { videoTrack, decodeFrames } from '../src/video-track.mjs'
 import { measure } from '../src/detector.mjs'
 import { correctedDelay } from '../src/live.mjs'
-import { measureVideo, maxPlaybackSeconds } from '../src/analyze.mjs'
+import { clipTones, measureVideo, maxPlaybackSeconds } from '../src/analyze.mjs'
 
 const reference = readFileSync(new URL('../assets/sync-test.mp4', import.meta.url))
 
@@ -52,6 +52,20 @@ test('240 fps decoding keeps each presentation timestamp and releases frames', a
 })
 
 for (const fps of [120, 240]) {
+  test(fps + ' fps slow-motion exports can preserve or lower the selected tone pitch', () => {
+    const slowdown = fps / 30
+    const rate = 48000
+    for (const pitch of [1000, 1000 / slowdown]) {
+      const samples = new Float32Array(rate * 3)
+      for (const onset of [.2, 1.2, 2.2]) {
+        for (let i = 0; i < rate * .4; i++) {
+          samples[Math.round(onset * rate) + i] = .5 * Math.sin(2 * Math.PI * pitch * i / rate)
+        }
+      }
+      assert.deepEqual(clipTones(samples, rate, 1000, 50, -50, slowdown), [200, 1200, 2200])
+    }
+  })
+
   test('10 seconds at ' + fps + ' fps exported at 30 fps restores real-time pulse widths and delay', () => {
     const slowdown = fps / 30
     const duration = 10 * slowdown
@@ -62,6 +76,8 @@ for (const fps of [120, 240]) {
     }))
     const tones = Array.from({ length: 10 }, (_, i) => (575 + i * 1000) * slowdown)
     assert.deepEqual(measureVideo(frames, tones, 50, slowdown), { delayMs: 75, count: 10 })
+    const section = { start: 2 * slowdown, end: 7 * slowdown }
+    assert.deepEqual(measureVideo(frames, tones, 50, slowdown, section), { delayMs: 75, count: 5 })
   })
 
   test(fps + ' fps flash timing preserves a 75 ms delay before calibration', () => {

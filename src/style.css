@@ -218,12 +218,15 @@ main:has([data-state="live"]) > .intro { display: none }
 #areaDialog:has(#areaVideo:not([hidden])) #areaHelp { margin: 6px 0 }
 #areaDialog:has(#areaVideo:not([hidden])) #areaSurface { margin-top: 8px }
 #areaVideo { max-height: clamp(160px, 90dvh - 528px, 37svh) }
+#areaDialog:has(#slowSection:not([hidden])) #areaVideo { max-height: clamp(160px, 90dvh - 575px, 37svh) }
 #clipControls { display: flex; align-items: center; gap: 8px; margin: 5px 0 0 -8px }
 #playClip { width: 44px; height: 44px; color: var(--purple) }
 #playClip:not(.playing) svg:last-child, #playClip.playing svg:first-child { display: none }
 #clipPosition { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--purple) }
 #clipTime { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--muted) }
-#clipSpeed { font: inherit; font-size: 16px; color: inherit; background: var(--track); border: 1px solid var(--border); border-radius: 10px; padding: 8px }
+#clipSpeed { max-width: 68%; font: inherit; font-size: 16px; color: inherit; background: var(--track); border: 1px solid var(--border); border-radius: 10px; padding: 8px }
+#slowSection p { margin-bottom: 0 }
+#sectionTimes { font-variant-numeric: tabular-nums }
 #applyArea:disabled { opacity: .55 }
 #previewCrop {
   position: absolute; pointer-events: none; border: 2px solid #40ffdd;
