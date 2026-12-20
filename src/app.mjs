@@ -1,4 +1,4 @@
-import { analyze, defaultRegion, fitRegion, maxPlaybackSeconds, durationError } from './analyze.mjs?v=0.36'
+import { analyze, defaultRegion, fitRegion, maxPlaybackSeconds, durationError } from './analyze.mjs?v=0.38'
 import { correctedDelay, LiveSession, matchSummary, monitor, openCapture, previewCrop, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.29'
 
 const $ = selector => document.querySelector(selector)
@@ -128,7 +128,7 @@ function formatFps(fps) {
   return Number(fps.toFixed(2)) + ' fps'
 }
 
-function showResult({ delayMs, count, fps, estimated }, slowdown) {
+function showResult({ delayMs, count, fps, estimated, autoRange }, slowdown) {
   const offset = offsets.video
   delayMs = correctedDelay(delayMs, offset)
   const tone = frequency.selectedOptions[0].text
@@ -142,6 +142,9 @@ function showResult({ delayMs, count, fps, estimated }, slowdown) {
       ? ' · 1/' + slowdown + ' speed · ' + formatFps(fps * slowdown) + ' effective'
       : ' · ' + (1000 / fps).toFixed(2) + ' ms per frame')
     : 'Frame rate unavailable'
+  $('#autoRange').hidden = !autoRange
+  $('#autoRange').textContent = autoRange
+    ? 'Auto · Matches from ' + autoRange.start.toFixed(2) + ' to ' + autoRange.end.toFixed(2) + ' s' : ''
   $('#advice').textContent = adjustment(delayMs)
   openDialog($('#result'))
 }
@@ -400,6 +403,7 @@ function setupAreaEditor() {
   const clip = $('#areaVideo')
   const position = $('#clipPosition')
   const clipSpeed = $('#clipSpeed')
+  const autoSection = $('#autoSection')
   const play = $('#playClip')
   const apply = $('#applyArea')
   let draft, drag, focus, crop, editingPreview, sourceWidth, sourceHeight
@@ -513,6 +517,8 @@ function setupAreaEditor() {
   function updateSection() {
     const slow = imported && clipSpeed.value !== '1'
     $('#slowSection').hidden = !slow
+    $('#manualSection').hidden = autoSection.checked
+    $('#autoHelp').hidden = !autoSection.checked
     $('#areaNote').hidden = slow
     if (!imported || position.disabled) return
     const end = section.end ?? Number(position.max)
@@ -521,6 +527,7 @@ function setupAreaEditor() {
     $('#areaNote').textContent = 'Use Normal for real-time originals. For iPhone Slo-mo exports, choose the slower clip speed above.'
   }
   clipSpeed.onchange = updateSection
+  autoSection.onchange = updateSection
   $('#markStart').onclick = () => {
     clip.pause()
     section.start = position.valueAsNumber
@@ -614,7 +621,10 @@ function setupAreaEditor() {
     if (!file.size || file.size > 120 * 1024 * 1024) return error('Choose a nonempty video up to 120 MB.')
     reviewFile = file
     imported = Boolean(options.imported)
-    section = { start: 0, ...options.section }
+    autoSection.checked = options.section?.auto ?? true
+    section = { start: options.section?.start ?? 0, end: options.section?.end }
+    $('#sectionWarning').hidden = !options.warning
+    $('#sectionWarning').textContent = options.warning ?? ''
     clipSpeed.value = String(options.slowdown ?? 1)
     $('#speedRow').hidden = false
     sourceWidth = 640
@@ -675,7 +685,10 @@ function setupAreaEditor() {
     if (!reviewFile) return
     const file = reviewFile
     const slowdown = Number(clipSpeed.value)
-    const options = { imported, slowdown, section: imported && slowdown > 1 ? section : undefined }
+    const options = { imported, slowdown }
+    if (imported && slowdown > 1) {
+      options.section = autoSection.checked ? { auto: true, start: 0 } : { ...section, auto: false }
+    }
     imported = false
     reviewFile = null
     findingEnd = false
@@ -720,6 +733,10 @@ async function processVideo(file, options) {
   } catch (e) {
     if (!session.signal.aborted) {
       state('idle')
+      if (e.cause === 'no-steady-section') {
+        reviewVideo(file, { imported, slowdown, section: { auto: false }, warning: e.message })
+        return
+      }
       error(e.message)
     }
   } finally {

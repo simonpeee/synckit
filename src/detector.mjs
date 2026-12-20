@@ -15,7 +15,7 @@ function thresholdScale(sensitivity) {
 }
 
 // Use the presentation timestamp of the first bright frame, as shown in the recording.
-export function detectFlashes(frames, sensitivity = 50) {
+export function detectFlashes(frames, sensitivity = 50, minimumMs = 65, widths) {
   if (frames.length < 10) return []
   const light = frames.map(frame => frame.light)
   const dark = percentile(light, 0.25)
@@ -32,7 +32,10 @@ export function detectFlashes(frames, sensitivity = 50) {
     }
     if (start !== null && light <= dark + rise * .64) {
       const width = timeMs - start
-      if (width >= 65 && width <= 360) flashes.push(start)
+      if (width >= minimumMs && width <= 360) {
+        flashes.push(start)
+        widths?.push(width)
+      }
       start = null
     }
   }
@@ -169,8 +172,8 @@ export function matchPulses(flashes, tones) {
   }
 }
 
-export function measure(frames, tones, flashSensitivity) {
-  const flashes = detectFlashes(frames, flashSensitivity)
+export function measure(frames, tones, flashSensitivity, minimumFlashMs) {
+  const flashes = detectFlashes(frames, flashSensitivity, minimumFlashMs)
   if (flashes.length < 3) throw Error('Too few flashes. Center the TV, move closer and record at least three flashes.')
   if (tones.length < 3) throw Error('Too few tones. Check the selected frequency and volume, then record at least three tones.')
   const match = matchPulses(flashes, tones)

@@ -1,4 +1,4 @@
-import { detectTones, measure, median } from './detector.mjs?v=0.2'
+import { detectFlashes, detectTones, matchPulses, measure, median } from './detector.mjs?v=0.38'
 import { audioStart } from './timing.mjs'
 import { extractAudio, decodePackets } from './audio-track.mjs?v=0.29'
 import { videoTrack, decodeFrames } from './video-track.mjs?v=0.31'
@@ -134,6 +134,58 @@ function readFrames(video, signal, onProgress, region, fps) {
   })
 }
 
+// The same repeating test pattern has longer gaps in the slow part of an
+// export. Require two consecutive steady gaps, confirmed on both clocks.
+export function slowMotionRun(flashes, tones, widths) {
+  let best
+  for (let first = 0; first + 2 < flashes.length;) {
+    const period = flashes[first + 1] - flashes[first]
+    const tolerance = Math.max(25, period * .05)
+    let last = first + 1
+    while (last + 1 < flashes.length &&
+      Math.abs(flashes[last + 1] - flashes[last] - period) <= tolerance) last++
+    if (last === first + 1) {
+      first++
+      continue
+    }
+    const run = flashes.slice(first, last + 1)
+    const match = matchPulses(run, tones)
+    if (match && match.count >= 3 && match.count >= run.length * .6) {
+      const pairs = match.pairs
+      const steady = pairs.every((pair, i) => {
+        if (!i) return true
+        const prev = pairs[i - 1]
+        const beats = Math.round((pair.flash - prev.flash) / period)
+        return Math.abs(pair.tone - prev.tone - beats * period) <= tolerance * beats
+      })
+      if (steady && (!best || period > best.period + tolerance ||
+        (Math.abs(period - best.period) <= tolerance && match.count > best.count))) {
+        best = { ...match, period }
+      }
+    }
+    first = last
+  }
+  if (best || !widths) return best
+
+  // Some test patterns vary the gap between flashes. In a steady slow
+  // section the flashes still have similar widths and audio offsets.
+  for (let first = 0; first + 2 < flashes.length; first++) {
+    let last = first + 1
+    while (last < widths.length && Math.abs(widths[last] - widths[first]) <= widths[first] * .2) last++
+    if (last - first < 3) continue
+    const match = matchPulses(flashes.slice(first, last), tones)
+    if (!match || match.count < 3 || match.count < (last - first) * .8) continue
+    const delays = match.pairs.map(pair => pair.delay)
+    if (Math.max(...delays) - Math.min(...delays) > 20) continue
+    const width = median(widths.slice(first, last))
+    if (!best || width > best.width * 1.2 || (width >= best.width * .8 && match.count > best.count)) {
+      best = { ...match, width }
+    }
+    first = last - 1
+  }
+  return best
+}
+
 export function measureVideo(frames, tones, sensitivity, slowdown = 1, section) {
   if (section) {
     const startMs = section.start * 1000
@@ -143,8 +195,23 @@ export function measureVideo(frames, tones, sensitivity, slowdown = 1, section) 
   }
   // Restore both clocks before filtering pulse widths and pairing onsets.
   if (slowdown === 1) return measure(frames, tones, sensitivity)
-  return measure(frames.map(({ timeMs, light }) => ({ timeMs: timeMs / slowdown, light })),
-    tones.map(ms => ms / slowdown), sensitivity)
+  const corrected = frames.map(({ timeMs, light }) => ({ timeMs: timeMs / slowdown, light }))
+  const onsets = tones.map(ms => ms / slowdown)
+  // A short real-world flash can span many frames in a slow-motion export.
+  const minimumMs = Math.max(30, 65 / slowdown)
+  if (!section?.auto) return measure(corrected, onsets, sensitivity, minimumMs)
+  const widths = []
+  const flashes = detectFlashes(corrected, sensitivity, minimumMs, widths)
+  const run = slowMotionRun(flashes, onsets, widths)
+  if (!run) throw new Error('No steady section found. Check clip speed and mark a section with at least three flash and tone pairs.', { cause: 'no-steady-section' })
+  const first = run.pairs[0], last = run.pairs.at(-1)
+  return {
+    delayMs: run.delayMs, count: run.count,
+    autoRange: {
+      start: Math.min(first.flash, first.tone) * slowdown / 1000,
+      end: Math.max(last.flash, last.tone) * slowdown / 1000
+    }
+  }
 }
 
 export async function analyze(file, video, signal, onProgress, frequency = 1000, region = defaultRegion, sensitivity = {}, slowdown = 1, section) {

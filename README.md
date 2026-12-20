@@ -91,7 +91,7 @@ If the line moves without tone markers, check that the frequency matches the cli
 
 Tap **Start recording** and capture at least three flashes. Stop manually or wait 15 seconds. Keep the page visible during analysis. The frequency selection also applies to **Import video**.
 
-After recording or importing, **Detection Area** opens before analysis. Play the muted preview or drag the timeline to a flash. Drag the purple box over the flashing part of the screen and adjust its width and height. Imports use the full source frame and save their detection area separately from Live and camera recordings. **Start analysis** measures the entire clip unless you mark a section. Closing the preview without starting analysis discards the pending clip.
+After recording or importing, **Detection Area** opens before analysis. Play the muted preview or drag the timeline to a flash. Drag the purple box over the flashing part of the screen and adjust its width and height. Imports use the full source frame and save their detection area separately from Live and camera recordings. Closing the preview without starting analysis discards the pending clip.
 
 For home theater measurements, use a recording of the actual screen and speakers. Imports are limited to four minutes of playback and 120 MB.
 
@@ -99,7 +99,9 @@ For home theater measurements, use a recording of the actual screen and speakers
 
 Import the MOV or MP4 with sound. Leave **Clip speed** on **Normal** for original 120 fps or 240 fps files that play in real time. Choose **¼ speed** for 120 fps played at 30 fps or **⅛ speed** for 240 fps played at 30 fps. Use the speed of the slow section, since normal-speed ends can change the total duration.
 
-For mixed speeds, scrub past the first transition and tap **Set start**. Scrub just before the final transition and tap **Set end**. Include at least three complete flashes and tones. **Whole clip** clears both marks. Syncit corrects both clocks for the selected speed before applying the Video offset. Use the original recording if the sound was removed or retimed separately.
+**Auto-detect speed transitions** is on by default for slow-motion imports. Tap **Start analysis**. Syncit looks for at least three flash and tone pairs with regular spacing. If the intervals vary, it checks for similar flash durations and consistent audio delays. The result shows the first and last matched events in playback seconds.
+
+If no steady sequence is found, the clip reopens for manual marking. You can also turn off automatic detection. Scrub past the first transition and tap **Set start**. Scrub just before the final transition and tap **Set end**. Include at least three complete flashes and tones. **Whole clip** clears both marks. Syncit corrects both clocks for the selected speed before applying the Video offset. Use the original recording if the sound was removed or retimed separately.
 
 Video results show the file’s frame rate and, for slow motion, the effective capture rate. When track timing is unavailable, Syncit estimates the rate from sampled frames, which can understate the capture rate.
 
