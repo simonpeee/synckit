@@ -1,7 +1,7 @@
 import { detectFlashes, detectTones, matchPulses, measure, median } from './detector.mjs?v=0.38'
 import { audioStart } from './timing.mjs'
 import { extractAudio, decodePackets } from './audio-track.mjs?v=0.29'
-import { videoTrack, decodeFrames } from './video-track.mjs?v=0.31'
+import { videoTrack, decodeFrames } from './video-track.mjs?v=0.40'
 
 // A 30-second recording can have an eight-times-longer presentation timeline.
 export const maxPlaybackSeconds = 240
@@ -78,9 +78,14 @@ export function lightSampler(video, region = defaultRegion) {
   canvas.width = 32
   canvas.height = 18
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
-  return (source = video) => {
+  return (source = video, turns = 0) => {
     const w = source.videoWidth ?? source.displayWidth, h = source.videoHeight ?? source.displayHeight
-    const area = typeof region === 'function' ? region(w, h) : region
+    let area = typeof region === 'function' ? (turns % 2 ? region(h, w) : region(w, h)) : region
+    // Undo the display rotation to sample the same box on the encoded frame.
+    for (let i = 0; i < turns; i++) {
+      const { x, y, width, height } = area
+      area = { x: y, y: 1 - x - width, width: height, height: width }
+    }
     ctx.drawImage(source, w * area.x, h * area.y, w * area.width, h * area.height, 0, 0, 32, 18)
     const pixels = ctx.getImageData(0, 0, 32, 18).data
     let light = 0

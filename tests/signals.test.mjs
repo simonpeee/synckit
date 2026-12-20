@@ -271,3 +271,18 @@ test('a running sampler tracks flash area edits in full video coordinates', t =>
   sample()
   assert.deepEqual(calls, [[216, 448, 288, 384], [360, 320, 180, 640]])
 })
+
+test('direct video decoding maps a portrait selection to the sideways source frame', t => {
+  const calls = []
+  const ctx = {
+    drawImage(video, ...args) { calls.push(args.slice(0, 4)) },
+    getImageData() { return { data: [0, 0, 0, 255] } }
+  }
+  globalThis.document = { createElement: () => ({ getContext: () => ctx }) }
+  t.after(() => { delete globalThis.document })
+  const frame = { displayWidth: 1280, displayHeight: 720 }
+  const sample = lightSampler(null, { x: .125, y: .25, width: .25, height: .5 })
+  sample(frame, 1)
+  sample(frame, 3)
+  assert.deepEqual(calls, [[320, 450, 640, 180], [320, 90, 640, 180]])
+})

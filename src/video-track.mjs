@@ -1,6 +1,22 @@
 import { mp4Reader } from './timing.mjs'
 import { readChunks } from './audio-track.mjs?v=0.29'
 
+// Read just the movie metadata, including when it follows a large media payload.
+export async function fileFrameRate(file) {
+  let at = 0
+  for (let i = 0; i < 128 && at + 8 <= file.size; i++) {
+    const header = new DataView(await file.slice(at, at + 16).arrayBuffer())
+    const size = header.getUint32(0)
+    if (size === 1 && header.byteLength < 16) return
+    const length = size === 1 ? Number(header.getBigUint64(8)) : size || file.size - at
+    if (length < (size === 1 ? 16 : 8) || at + length > file.size) return
+    if (header.getUint32(4) === 0x6d6f6f76) { // moov
+      return videoTrack(await file.slice(at, at + length).arrayBuffer())?.fps
+    }
+    at += length
+  }
+}
+
 // The video track's time scale is independent of the movie and audio clocks.
 export function videoTrack(bytes) {
   try {
@@ -104,7 +120,10 @@ export async function decodeFrames(bytes, info, signal, sampleLight, progress) {
   const { box, u32 } = reader
   const header = box(track, 'tkhd')
   const matrix = header.start + (new DataView(bytes).getUint8(header.start) === 1 ? 52 : 40)
-  if (u32(matrix) !== 65536 || u32(matrix + 16) !== 65536) return
+  // QuickTime stores portrait footage sideways with a display matrix.
+  const [a, b, c, d] = [0, 4, 12, 16].map(offset => (u32(matrix + offset) | 0) / 65536)
+  if (a !== d || b !== -c || Math.abs(a) + Math.abs(b) !== 1 || !Number.isInteger(a)) return
+  const turns = b === 1 ? 1 : a === -1 ? 2 : b === -1 ? 3 : 0
   const config = decoderConfig(bytes, info)
   if (!config || !(await VideoDecoder.isConfigSupported(config)).supported || signal.aborted) return
   const timestamps = sampleTimes(bytes, info)
@@ -127,7 +146,7 @@ export async function decodeFrames(bytes, info, signal, sampleLight, progress) {
     output(frame) {
       try {
         lastFrame = performance.now()
-        frames.push({ timeMs: frame.timestamp / 1000, light: sampleLight(frame) })
+        frames.push({ timeMs: frame.timestamp / 1000, light: sampleLight(frame, turns) })
         if (frames.length % 12 === 0) progress(frames.length / count)
       } catch (error) { failure = error }
       finally { frame.close() }

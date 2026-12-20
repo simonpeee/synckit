@@ -1,12 +1,24 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { videoTrack, decodeFrames } from '../src/video-track.mjs'
+import { videoTrack, decodeFrames, fileFrameRate } from '../src/video-track.mjs'
 import { measure } from '../src/detector.mjs'
 import { correctedDelay } from '../src/live.mjs'
 import { clipTones, measureVideo, maxPlaybackSeconds, slowMotionRun } from '../src/analyze.mjs'
 
 const reference = readFileSync(new URL('../assets/sync-test.mp4', import.meta.url))
+
+test('import preview reads frame rate before or after the video payload', async () => {
+  const { reader: { movie } } = videoTrack(Uint8Array.from(reference).buffer)
+  const metadata = reference.subarray(movie.at, movie.end)
+  const extended = Buffer.alloc(32)
+  extended.writeUInt32BE(1)
+  extended.write('mdat', 4)
+  extended.writeBigUInt64BE(32n, 8)
+  assert.equal(await fileFrameRate(new Blob([reference])), 30)
+  assert.equal(await fileFrameRate(new Blob([extended, metadata])), 30)
+  assert.equal(await fileFrameRate(new Blob([extended.subarray(0, 10)])), undefined)
+})
 
 test('video rate comes from the picture track independently of audio timing', () => {
   const bytes = Uint8Array.from(reference).buffer

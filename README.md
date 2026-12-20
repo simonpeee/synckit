@@ -91,7 +91,7 @@ If the line moves without tone markers, check that the frequency matches the cli
 
 Tap **Start recording** and capture at least three flashes. Stop manually or wait 15 seconds. Keep the page visible during analysis. The frequency selection also applies to **Import video**.
 
-After recording or importing, **Detection Area** opens before analysis. Play the muted preview or drag the timeline to a flash. Drag the purple box over the flashing part of the screen and adjust its width and height. Imports use the full source frame and save their detection area separately from Live and camera recordings. Closing the preview without starting analysis discards the pending clip.
+After recording or importing, **Detection Area** opens before analysis. Each new import starts with the entire frame selected. The file’s playback frame rate appears below the scrubber when available. To narrow detection, reduce the width and height and drag the purple box over a flash. **Full frame** restores the selection. Reopening the editor during analysis keeps your adjustments for that clip. Closing the preview without starting analysis discards the pending clip.
 
 For home theater measurements, use a recording of the actual screen and speakers. Imports are limited to four minutes of playback and 120 MB.
 
@@ -113,4 +113,4 @@ If the browser rejects the video during audio decoding, Syncit automatically ext
 
 The analyzer compares timestamps of bright frames with tone onsets and reports the median of consistent pairs, rounded to 5 ms. This is display resolution. Actual accuracy depends on frame rate, camera and microphone synchronization, browser decoding, room acoustics and distance. The analyzer looks for delays within ±650 ms. For other repeating clips, keep delays below half the pulse interval to avoid matching the wrong flash.
 
-Run `node --test` with Node.js 22 or later. Tests cover positive and negative offsets, noise, missing pulses, inconsistent readings and track start times. To check a physical phone, repeat the measurement with a known receiver delay change and verify that the reading moves by approximately the same amount.
+Run `node --test` with Node.js 22 or later. Tests cover positive and negative offsets, noise, missing pulses, inconsistent readings and track start times. Run `python -m unittest discover -s tests` to check that the preview server serves every browser module and keeps local recordings private. To check a physical phone, repeat the measurement with a known receiver delay change and verify that the reading moves by approximately the same amount.

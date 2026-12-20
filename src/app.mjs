@@ -1,4 +1,5 @@
-import { analyze, defaultRegion, fitRegion, maxPlaybackSeconds, durationError } from './analyze.mjs?v=0.38'
+import { analyze, defaultRegion, fitRegion, maxPlaybackSeconds, durationError } from './analyze.mjs?v=0.40'
+import { fileFrameRate } from './video-track.mjs?v=0.40'
 import { correctedDelay, LiveSession, matchSummary, monitor, openCapture, previewCrop, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.29'
 
 const $ = selector => document.querySelector(selector)
@@ -51,11 +52,6 @@ $('#finishTuning').onclick = () => $('#sensitivityDialog').close()
 
 const region = { ...defaultRegion }
 const areaDialog = $('#areaDialog')
-let importRegion = { ...defaultRegion }
-try {
-  const saved = JSON.parse(localStorage.getItem('syncit-import-area'))
-  if (saved) importRegion = fitRegion(saved)
-} catch { /* Use the center until an import area is saved. */ }
 let previewFocus = null
 try {
   const saved = JSON.parse(localStorage.getItem('syncit-preview-focus'))
@@ -401,6 +397,7 @@ function setupAreaEditor() {
   const zoom = $('#previewZoom')
   const inputs = { width: $('#areaWidth'), height: $('#areaHeight') }
   const clip = $('#areaVideo')
+  const clipFps = $('#clipFps')
   const position = $('#clipPosition')
   const clipSpeed = $('#clipSpeed')
   const autoSection = $('#autoSection')
@@ -408,7 +405,7 @@ function setupAreaEditor() {
   const apply = $('#applyArea')
   let draft, drag, focus, crop, editingPreview, sourceWidth, sourceHeight
   let reviewFile, clipUrl, findingEnd
-  let imported = false
+  let imported = false, importRegion
   let section
   const fullFrame = { x: 0, y: 0, width: 1, height: 1 }
 
@@ -507,6 +504,8 @@ function setupAreaEditor() {
   function openEditor() {
     focus = previewFocus
     $('.areaModes').hidden = $('#previewCrop').hidden = imported
+    $('#defaultArea').hidden = imported
+    clipFps.hidden = !imported
     $('#fullArea').textContent = imported ? 'Full frame' : 'Full preview'
     selectBox(false)
     areaDialog.returnValue = ''
@@ -621,6 +620,14 @@ function setupAreaEditor() {
     if (!file.size || file.size > 120 * 1024 * 1024) return error('Choose a nonempty video up to 120 MB.')
     reviewFile = file
     imported = Boolean(options.imported)
+    importRegion = options.importRegion ?? fullFrame
+    if (imported) {
+      clipFps.textContent = 'Reading frame rate…'
+      fileFrameRate(file).catch(() => undefined).then(fps => {
+        if (reviewFile !== file) return
+        clipFps.textContent = fps ? formatFps(fps) + ' average' : 'Frame rate unavailable'
+      })
+    }
     autoSection.checked = options.section?.auto ?? true
     section = { start: options.section?.start ?? 0, end: options.section?.end }
     $('#sectionWarning').hidden = !options.warning
@@ -663,7 +670,6 @@ function setupAreaEditor() {
   $('#applyArea').onclick = () => {
     if (imported) {
       importRegion = { ...draft }
-      try { localStorage.setItem('syncit-import-area', JSON.stringify(importRegion)) } catch {}
       areaDialog.close('apply')
       return
     }
@@ -686,6 +692,7 @@ function setupAreaEditor() {
     const file = reviewFile
     const slowdown = Number(clipSpeed.value)
     const options = { imported, slowdown }
+    if (imported) options.importRegion = importRegion
     if (imported && slowdown > 1) {
       options.section = autoSection.checked ? { auto: true, start: 0 } : { ...section, auto: false }
     }
@@ -725,7 +732,7 @@ async function processVideo(file, options) {
     const result = await analyze(file, $('#scan'), session.signal, (progress, fps) => {
       if (fps) $('#activity').textContent = 'Analyzing ' + formatFps(fps) + ' video…'
       $('progress').value = progress
-    }, frequency.value, imported ? importRegion : detectionRegion, sensitivity, slowdown, section)
+    }, frequency.value, imported ? options.importRegion : detectionRegion, sensitivity, slowdown, section)
     if (!session.signal.aborted) {
       state('idle')
       showResult(result, slowdown)
@@ -734,7 +741,7 @@ async function processVideo(file, options) {
     if (!session.signal.aborted) {
       state('idle')
       if (e.cause === 'no-steady-section') {
-        reviewVideo(file, { imported, slowdown, section: { auto: false }, warning: e.message })
+        reviewVideo(file, { ...options, section: { auto: false }, warning: e.message })
         return
       }
       error(e.message)

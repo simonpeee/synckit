@@ -24,5 +24,5 @@ class PreviewServerTests(unittest.TestCase):
                 self.assertEqual(body, module.read_bytes())
 
     def test_local_recordings_are_not_served(self):
-        headers, _ = get('/tests/slomo_240.MOV')
+        headers, _ = get('/tests/240_default.MOV')
         self.assertIn(b'404 Not Found', headers)
