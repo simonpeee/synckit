@@ -201,18 +201,18 @@ function showReport(matches, { fps, estimated, slowdown = 1, live = false, sampl
   details.ontoggle = () => {
     if (!details.open) return
     details.ontoggle = null
-    showPlots(matches, summary, pitch, adjust, offset, sampledTimecode)
+    showPlots(matches, summary, adjust, offset, sampledTimecode)
   }
   dialog.onclose = () => { details.ontoggle = null }
 }
 
-function showPlots(matches, { min, max, outliers }, pitch, adjust, offset, sampledTimecode) {
+function showPlots(matches, { min, max, outliers }, adjust, offset, sampledTimecode) {
   const dialog = $('#report')
   const list = $('#matchList')
   $('#plotNote').textContent = (offset ? 'Offset ' + signedMs(offset) +
     ' applied to delays and graphs. ' : '') + 'Time from flash in ms. Positive means late audio, negative means early.'
   if (matches[0].flashPosition) {
-    $('#plotNote').textContent += ' Clip timecodes use HH:MM:SS:FF.ss before calibration. Frames start at 0 each second, with 80 subframes (.00–.79) per frame.' +
+    $('#plotNote').textContent += ' Clip timecodes use H/M/F/Frame/Subframe and do not include the offset. Frames start at 0 each second, with 80 subframes (.00–.79) per frame.' +
       (sampledTimecode ? ' Frame numbers are estimates from sampled frames.' : '')
   }
   // Give every plot the same time scale, with the flash at zero.
@@ -220,9 +220,9 @@ function showPlots(matches, { min, max, outliers }, pitch, adjust, offset, sampl
   const plots = matches.map((match, i) => {
     const heading = document.createElement('h3')
     const delta = document.createElement('strong')
-    delta.textContent = signedMs(adjust(match.delay))
+    delta.textContent = signedMs(Math.round(match.delay - offset))
     const label = document.createElement('span')
-    label.textContent = 'Match ' + (i + 1) + ' · ' + pitch(match.frequency)
+    label.textContent = 'Match ' + (i + 1)
     if (outliers[i]) {
       const badge = document.createElement('small')
       badge.textContent = 'Outlier'
