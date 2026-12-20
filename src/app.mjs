@@ -5,7 +5,6 @@ const $ = selector => document.querySelector(selector)
 const preview = $('#preview')
 const viewer = preview.parentElement
 let previewWidth = 0, previewHeight = 0
-const player = $('#player video')
 const frequency = $('#frequency')
 const sensitivity = {}
 let savedSensitivity
@@ -220,7 +219,6 @@ for (const button of document.querySelectorAll('[data-open]')) {
     $('#' + target).showModal()
   }
 }
-$('#player').onclose = () => player.pause()
 $('#done').onclick = () => $('#result').close()
 $('#closeReport').onclick = () => $('#report').close()
 $('#clear').onclick = () => {
@@ -265,16 +263,8 @@ function setMode(live) {
   state('idle')
 }
 
-function selectTone() {
+frequency.onchange = () => {
   current?.monitor?.setFrequency(frequency.value)
-  const hz = frequency.value === 'any' ? '1000' : frequency.value
-  const url = 'assets/sync-test' + (hz === '1000' ? '' : '-' + hz) + '.mp4'
-  $('#clipTitle').textContent = $('#player-heading').textContent = hz + ' Hz test clip'
-  if (player.getAttribute('src') !== url) player.src = url
-  for (const link of document.querySelectorAll('a[download]')) {
-    link.href = url
-    link.download = 'SyncKit-' + hz + 'Hz.mp4'
-  }
   $('#notice').hidden = true
 }
 
@@ -400,8 +390,6 @@ setupAreaEditor()
 
 $('#videoMode').onclick = () => setMode(false)
 $('#liveMode').onclick = () => setMode(true)
-frequency.onchange = selectTone
-selectTone()
 
 function error(message, camera = false) {
   $('#notice p').textContent = message

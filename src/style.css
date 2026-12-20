@@ -330,7 +330,6 @@ li { padding-left: 5px; margin: 14px 0 }
 li strong { display: block; color: #191928 }
 li::marker { color: var(--purple); font-weight: bold }
 dialog .primary, dialog .secondary { margin-top: 22px; height: 52px }
-dialog video { width: 100%; aspect-ratio: 16 / 9; background: #111; border-radius: 14px; margin-top: 10px }
 .reading { background: #f1eeff; text-align: center; padding: 24px 0; border-radius: 18px; display: grid; gap: 5px }
 .reading strong { color: var(--purple); font-size: 48px; letter-spacing: -.055em }
 .reading b { font-size: 19px }

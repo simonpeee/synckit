@@ -24,8 +24,8 @@ For a local test on trusted Wi-Fi, run `python serve.py --bind 0.0.0.0` and open
 
 ## Measure sync
 
-1. Select [500 Hz](assets/sync-test-500.mp4), [1000 Hz](assets/sync-test.mp4) or [2000 Hz](assets/sync-test-2000.mp4) to change both the detector and the test clip. Choose **Any** for other pitches or an unknown tone. This setting plays the 1000 Hz clip and listens across frequencies.
-2. Play the clip through your normal TV input and speakers. The player loops six bright flashes with matching short tones over ten seconds. From your seat, aim at the TV and choose **Video** or **Live**.
+1. Open the [YouTube test playlist](https://www.youtube.com/playlist?list=PLIxHBGKz85oY) and play a video with repeating flashes and tones through your TV and speakers.
+2. Select the matching tone frequency in SyncKit or choose **Any** if unsure. From your seat, aim at the TV and choose **Video** or **Live**.
 3. If audio is early, increase audio delay. If it is late, reduce audio delay, bypass sound processing or increase video delay. Measure again to confirm.
 
 ### Detection Area
@@ -84,7 +84,7 @@ If the line moves without tone markers, check that the frequency matches the cli
 
 Tap **Start recording** and capture at least three flashes. Stop manually or wait 15 seconds. Keep the page visible during analysis. The frequency selection also applies to **Import video**.
 
-Import the original MP4 directly for a quick zero-offset check. For home theater measurements, use a recording of the actual screen and speakers. Imports are limited to 30 seconds and 120 MB.
+For home theater measurements, use a recording of the actual screen and speakers. Imports are limited to 30 seconds and 120 MB.
 
 If the browser rejects the video during audio decoding, SyncKit automatically extracts the AAC track from supported MOV and MP4 files and retries as M4A. On browsers with WebCodecs, it can also decode AAC packets directly. Both retries run on the device. A missing audio track requires a new recording with microphone access or the original file with sound.
 

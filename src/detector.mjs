@@ -135,7 +135,7 @@ export function detectTones(samples, rate, frequency = 1000, sensitivity = 50, m
 }
 
 // Match each pulse at most once. Clustering by offset accommodates other
-// test clips and the longer interval where the supplied clip loops.
+// test clips and longer intervals when a video loops.
 export function matchPulses(flashes, tones) {
   const pairs = []
   for (const flash of flashes) {
@@ -175,7 +175,7 @@ export function measure(frames, tones, flashSensitivity) {
   if (tones.length < 3) throw Error('Too few tones. Check the selected frequency and volume, then record at least three tones.')
   const match = matchPulses(flashes, tones)
   if (!match || match.count < 3 || match.count < Math.min(flashes.length, tones.length) * .6) {
-    throw Error('Timing was inconsistent. Use the supplied test clip and hold the camera steady for the full sequence.')
+    throw Error('Timing was inconsistent. Use a video with repeating flashes and tones and hold the camera steady.')
   }
   return { delayMs: match.delayMs, count: match.count }
 }
