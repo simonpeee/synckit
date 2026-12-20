@@ -1,12 +1,21 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { formatVideoDetails } from '../src/metadata.mjs'
 import { videoTrack, decodeFrames, fileVideoInfo, likelyConvertedSloMo } from '../src/video-track.mjs'
 import { measure } from '../src/detector.mjs'
 import { correctedDelay } from '../src/live.mjs'
 import { clipTones, measureVideo, maxPlaybackSeconds, slowMotionRun } from '../src/analyze.mjs'
 
 const reference = readFileSync(new URL('../assets/sync-test.mp4', import.meta.url))
+
+test('copy all preserves video detail groups including collapsed identifiers', () => {
+  const groups = [
+    ['Video', [['Codec', 'HEVC'], ['Rotation', 0]]],
+    ['Location and identifiers', [['identifier', 'sample']]]
+  ]
+  assert.equal(formatVideoDetails(groups), 'Video\nCodec: HEVC\nRotation: 0\n\nLocation and identifiers\nidentifier: sample')
+})
 
 test('import preview reads frame rate before or after the video payload', async () => {
   const { reader: { movie } } = videoTrack(Uint8Array.from(reference).buffer)

@@ -18,8 +18,8 @@
     applyAppearance()
     systemDark.addEventListener('change', applyAppearance)
   </script>
-  <link rel="stylesheet" href="src/style.css?v=0.47">
-  <script type="module" src="src/app.mjs?v=0.45"></script>
+  <link rel="stylesheet" href="src/style.css?v=0.49">
+  <script type="module" src="src/app.mjs?v=0.49"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -41,7 +41,7 @@
 
   <header>
     <div class="bar">
-      <h1 class="brand"><svg><use href="#logo"/></svg><span>Syncit <small class="version">v0.47</small></span></h1>
+      <h1 class="brand"><svg><use href="#logo"/></svg><span>Syncit <small class="version">v0.49</small></span></h1>
       <nav aria-label="Tools">
         <label class="appearance" title="Appearance">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 0 0 18Z"/></svg>
@@ -291,7 +291,11 @@
   <dialog class="scrollDialog" id="videoDetails" aria-labelledby="details-heading">
     <h2 id="details-heading">Video details</h2>
     <div class="dialogBody" tabindex="0" role="region" aria-labelledby="details-heading"></div>
-    <button class="primary" id="closeDetails">Done</button>
+    <div id="copyStatus" role="status"></div>
+    <div class="detailsActions">
+      <button class="secondary" id="copyDetails" aria-describedby="copyStatus">Copy all</button>
+      <button class="primary" id="closeDetails">Done</button>
+    </div>
   </dialog>
 
   <dialog class="scrollDialog" id="guide" aria-labelledby="guide-heading">

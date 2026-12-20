@@ -1,5 +1,6 @@
 import { analyze, defaultRegion, fitRegion, maxPlaybackSeconds, durationError } from './analyze.mjs?v=0.40'
 import { fileVideoInfo, likelyConvertedSloMo } from './video-track.mjs?v=0.45'
+import { formatVideoDetails } from './metadata.mjs?v=0.49'
 import { correctedDelay, LiveSession, matchSummary, monitor, openCapture, previewCrop, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.29'
 
 const $ = selector => document.querySelector(selector)
@@ -396,10 +397,12 @@ function formatBitrate(bits) {
 function showVideoDetails(file, clip, info) {
   const dialog = $('#videoDetails')
   const body = dialog.querySelector('.dialogBody')
+  const groups = []
   body.replaceChildren()
   function group(title, fields, privateFields = false) {
     const rows = Object.entries(fields).filter(([, value]) => value != null && value !== '')
     if (!rows.length) return
+    groups.push([title, rows])
     const section = document.createElement(privateFields ? 'details' : 'section')
     const heading = document.createElement(privateFields ? 'summary' : 'h3')
     heading.textContent = title
@@ -439,6 +442,33 @@ function showVideoDetails(file, clip, info) {
   group('Apple QuickTime', Object.fromEntries(apple))
   group('Extended metadata', Object.fromEntries(other))
   group('Location and identifiers', Object.fromEntries(sensitive), true)
+  const status = $('#copyStatus')
+  status.textContent = sensitive.size ? 'Copy all includes location and identifiers.' : ''
+  $('#copyDetails').onclick = async () => {
+    const text = formatVideoDetails(groups)
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text)
+      } else {
+        // Local HTTP pages may lack the Clipboard API.
+        const field = document.createElement('textarea')
+        field.readOnly = true
+        field.value = text
+        field.style.cssText = 'position:fixed;opacity:0;top:0;left:0'
+        dialog.append(field)
+        try {
+          field.select()
+          if (!document.execCommand('copy')) throw new Error('Copy unavailable')
+        } finally {
+          field.remove()
+          $('#copyDetails').focus()
+        }
+      }
+      status.textContent = 'All video details copied.'
+    } catch {
+      status.textContent = 'Copy failed. Check clipboard permissions.'
+    }
+  }
   openDialog(dialog)
 }
 
@@ -455,7 +485,10 @@ function setupAreaEditor() {
     showVideoDetails(reviewFile, clip, metadata)
   }
   $('#closeDetails').onclick = () => $('#videoDetails').close()
-  $('#videoDetails').onclose = () => $('#videoDetails .dialogBody').replaceChildren()
+  $('#videoDetails').onclose = () => {
+    $('#copyDetails').onclick = null
+    $('#videoDetails .dialogBody').replaceChildren()
+  }
   const position = $('#clipPosition')
   const clipSpeed = $('#clipSpeed')
   const play = $('#playClip')

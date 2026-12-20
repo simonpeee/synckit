@@ -1,4 +1,11 @@
 const decoder = new TextDecoder()
+
+export function formatVideoDetails(groups) {
+  return groups.map(([title, rows]) =>
+    [title, ...rows.map(([name, value]) => name + ': ' + value)].join('\n')
+  ).join('\n\n')
+}
+
 const text = (bytes, start, end) => decoder.decode(new Uint8Array(bytes, start, Math.min(end - start, 4096))).replace(/\0+$/, '')
 
 // Use compressed sample sizes so the video rate excludes audio and container overhead.

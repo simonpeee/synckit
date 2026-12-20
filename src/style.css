@@ -225,6 +225,11 @@ main:has([data-state="live"]) > .intro { display: none }
 #clipTime { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--muted) }
 #clipInfo { font-size: 15px; line-height: 1.5; font-variant-numeric: tabular-nums; padding: 10px 12px; border-radius: 12px; background: var(--track) }
 #clipFormat:not(:empty) + #clipSize:not(:empty)::before, #clipBitrate:not(:empty)::before { content: " · " }
+#videoDetails .dialogBody { padding-inline-end: 14px; margin-inline-end: -14px }
+#copyStatus { flex-shrink: 0; margin-top: 10px; min-height: 1.3em; font-size: 13px; color: var(--muted) }
+#copyStatus:empty { display: none }
+.detailsActions { display: flex; flex-shrink: 0; gap: 12px }
+#videoDetails .detailsActions button { margin-top: 10px; height: 48px }
 #videoDetails h3, #videoDetails summary { color: var(--purple); font-size: 16px; font-weight: 600; margin: 12px 0 6px }
 #videoDetails summary { cursor: pointer; padding: 8px 0 }
 #videoDetails dl { margin: 0; font-size: 14px; line-height: 1.45 }
