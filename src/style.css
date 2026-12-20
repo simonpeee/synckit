@@ -451,6 +451,12 @@ dialog .close { position: absolute; top: 15px; right: 15px }
 #matchList h3 { border-top: 1px solid var(--border); padding: 13px 0; margin: 8px 0 0;
   display: flex; justify-content: space-between; font-size: 15px; gap: 6px; flex-wrap: wrap }
 #matchList canvas { width: 100%; height: 136px; display: block }
+.clipTimecodes {
+  display: grid; grid-template-columns: auto 1fr; gap: 4px 8px;
+  margin: 0 0 10px; font-size: 14px;
+}
+.clipTimecodes dt { color: var(--muted) }
+.clipTimecodes dd { margin: 0; text-align: right; font-family: ui-monospace, monospace }
 #matchList small { color: #894100; background: #fff0dd; padding: 3px 6px; border-radius: 6px }
 h2 { font-size: 25px; letter-spacing: -.04em; margin-bottom: 20px }
 h3 { font-size: 18px; margin-top: 20px }

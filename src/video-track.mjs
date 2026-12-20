@@ -1,5 +1,5 @@
-import { mp4Reader } from './timing.mjs?v=0.59'
-import { readChunks } from './audio-track.mjs?v=0.59'
+import { mp4Reader } from './timing.mjs?v=0.61'
+import { readChunks } from './audio-track.mjs?v=0.61'
 import { readMetadata } from './metadata.mjs?v=0.59'
 
 const codecs = {
@@ -36,6 +36,7 @@ export async function fileVideoInfo(file) {
   let at = 0
   for (let i = 0; i < 128 && at + 8 <= file.size; i++) {
     const header = new DataView(await file.slice(at, at + 16).arrayBuffer())
+    // Stop at the WebM/MKV EBML signature before interpreting it as an MP4 box size.
     if (!at && header.getUint32(0) === 0x1a45dfa3) break
     const size = header.getUint32(0)
     if (size === 1 && header.byteLength < 16) break
@@ -170,7 +171,9 @@ function sampleTimes(bytes, info) {
   for (const name of ['stts', 'ctts']) {
     const entries = box(table, name)
     if (!entries) continue
-    const signed = view.getUint8(entries.start) === 1
+    // iPhone MOVs can store signed B-frame offsets even in version 0 ctts.
+    // Treating these as unsigned pushes frames beyond the end of the edit.
+    const signed = name === 'ctts'
     let index = 0
     for (let i = 0; i < u32(entries.start + 4); i++) {
       const at = entries.start + 8 + i * 8
@@ -188,6 +191,18 @@ function sampleTimes(bytes, info) {
     if (index !== count) return
   }
   return { timestamps: timestamps.map(ticks => Math.round(ticks * 1e6 / scale)), endUs }
+}
+
+// Native playback callbacks can skip frames. Use the full presentation table
+// for frame numbers even when only some of those frames were sampled.
+export function presentationTimes(bytes, info) {
+  if (!info || info.count > 100000) return
+  try {
+    const timing = sampleTimes(bytes, info)
+    if (!timing) return
+    const times = timing.timestamps.filter(us => us >= 0 && us < timing.endUs)
+    if (times.length) return times.sort().map(us => us / 1000)
+  } catch { /* Fall back to sampled timestamps for unsupported tables. */ }
 }
 
 // Decode in bounded batches without waiting for a display refresh per sample.

@@ -2,10 +2,10 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { formatVideoDetails } from '../src/metadata.mjs'
-import { videoTrack, decodeFrames, fileVideoInfo, likelyConvertedSloMo } from '../src/video-track.mjs'
+import { videoTrack, decodeFrames, fileVideoInfo, likelyConvertedSloMo, presentationTimes } from '../src/video-track.mjs'
 import { measure } from '../src/detector.mjs'
 import { correctedDelay, matchSummary } from '../src/live.mjs'
-import { analyze, clipTones, measureVideo, maxPlaybackSeconds, videoSizeError } from '../src/analyze.mjs'
+import { analyze, clipPosition, clipTones, measureVideo, maxPlaybackSeconds, videoSizeError } from '../src/analyze.mjs'
 
 const reference = readFileSync(new URL('../assets/sync-test.mp4', import.meta.url))
 
@@ -85,6 +85,24 @@ test('video rate comes from the picture track independently of audio timing', ()
   assert.equal(videoTrack(bytes.slice(0, 16)), undefined)
 })
 
+test('QuickTime version-zero composition offsets keep reordered frames in presentation order', () => {
+  const bytes = new ArrayBuffer(reference.length + 40)
+  new Uint8Array(bytes).set(reference)
+  const info = videoTrack(bytes)
+  const { reader, scale, count } = info
+  const tick = scale / 30
+  // First four frames are stored 0, 3, 1, 2. The last two have negative offsets.
+  const offsets = [0, 4, 1, 0, 1, 2 * tick, 2, -tick, count - 4, 0]
+  const view = new DataView(bytes, reference.length)
+  offsets.forEach((n, i) => view.setInt32(i * 4, n))
+  const box = reader.box
+  reader.box = (parent, type) => type === 'ctts'
+    ? { start: reference.length, end: bytes.byteLength } : box(parent, type)
+  const times = presentationTimes(bytes, info)
+  assert.equal(times.length, count)
+  assert.deepEqual(Array.from(times.slice(0, 4)), [0, 33.333, 66.667, 100])
+})
+
 test('a cancelled file read leaves the next video source and playback rate intact', async () => {
   const file = new Blob([reference])
   const controller = new AbortController()
@@ -149,6 +167,31 @@ test('240 fps decoding keeps each presentation timestamp and releases frames', a
   assert.equal(frames[240].timeMs - frames[0].timeMs, 1000)
 })
 
+test('clip positions follow variable frame durations across a second boundary', () => {
+  const times = [0, 965, 995, 1005, 1010, 1015]
+  assert.deepEqual(clipPosition(1000, times, 48000), { timecode: '00:00:00:02.40', frame: 2, sample: 48000 })
+  assert.deepEqual(clipPosition(1005, times, 48000), { timecode: '00:00:01:00.00', frame: 3, sample: 48240 })
+  assert.equal(clipPosition(1014, times, 48000).timecode, '00:00:01:01.64')
+  assert.equal(clipPosition(1, [5], 48000).frame, null)
+})
+
+test('80 subframes follow each frame duration and stay within the containing frame', () => {
+  const times = [0, 40, 60]
+  const at = ms => clipPosition(ms, times, 48000, 70).timecode
+  assert.equal(at(20), '00:00:00:00.40')
+  assert.equal(at(39.999), '00:00:00:00.79')
+  assert.equal(at(40), '00:00:00:01.00')
+  assert.equal(at(50), '00:00:00:01.40')
+  assert.equal(at(65), '00:00:00:02.40')
+  assert.equal(clipPosition(50, times, 44100).timecode, at(50))
+})
+
+test('clip positions support hours, three-digit frame numbers and 44.1 kHz audio', () => {
+  const start = 3723000
+  const times = Array.from({ length: 240 }, (_, i) => start + i * 1000 / 240)
+  assert.equal(clipPosition(start + 502, times, 44100).timecode, '01:02:03:120.38')
+})
+
 test('import results retain graph samples and exclude a timing outlier from the average', () => {
   const frames = Array.from({ length: 500 }, (_, i) => ({
     timeMs: i * 10, light: i % 100 >= 50 && i % 100 < 60 ? 220 : 10
@@ -156,9 +199,17 @@ test('import results retain graph samples and exclude a timing outlier from the 
   const tones = [525, 1525, 2525, 3525, 4555]
   const levels = new Float32Array(1000)
   for (const tone of tones) levels[tone / 5] = .5
-  const plot = { origin: 0, stepMs: 5, frequency: 'any', minimumDb: -50, levels }
+  const plot = { origin: 0, stepMs: 5, frequency: 'any', minimumDb: -50, levels, sampleRate: 48000 }
   const { matches } = measureVideo(frames, tones, 50, 1, plot)
   assert.equal(matches.length, 5)
+  assert.equal(matches[0].flashPosition.timecode, '00:00:00:50.00')
+  assert.equal(matches[0].tonePosition.timecode, '00:00:00:52.40')
+  const slow = measureVideo(frames, tones, 50, 2, plot)
+  assert.equal(slow.matches[0].tonePosition.timecode, matches[0].tonePosition.timecode)
+  const fullTable = frames.flatMap(frame => [frame.timeMs, frame.timeMs + 5])
+  const native = measureVideo(frames, tones, 50, 1, { ...plot, frameTimes: fullTable })
+  assert.equal(native.matches[0].flashPosition.frame, 100)
+  assert.equal(native.matches[0].tonePosition.timecode, '00:00:00:105.00')
   assert.deepEqual(matchSummary(matches), {
     average: 25, min: 25, max: 55, outliers: [false, false, false, false, true]
   })

@@ -3,7 +3,19 @@
 export function audioStart(buffer) {
   const view = new DataView(buffer)
   try {
-    return view.getUint32(0) === 0x1a45dfa3 ? webmStart(view) : mp4Start(view)
+    // WebM and MKV start with the EBML signature and store audio timing in blocks instead of MP4 boxes.
+    if (view.getUint32(0) === 0x1a45dfa3) return webmStart(view)
+    const reader = mp4Reader(view)
+    const timing = mp4Start(view, reader)
+    // Web Audio may resample. Keep timecodes on the file's audio grid.
+    const { box, track } = reader
+    const media = box(track, 'mdia')
+    const desc = box(box(box(media, 'minf'), 'stbl'), 'stsd')
+    if (desc && desc.start + 44 <= desc.end) {
+      const rate = view.getUint16(desc.start + 40)
+      if (rate) timing.sampleRate = rate
+    }
+    return timing
   } catch {
     // Leave validation of unrecognized or incomplete containers to the decoder.
     return { offsetMs: 0 }
@@ -80,8 +92,8 @@ export function mp4Reader(view) {
   return { u32, u64, type, root, boxes, box, field, movie, track }
 }
 
-function mp4Start(view) {
-  const { u32, u64, root, boxes, box, field, movie, track: tr } = mp4Reader(view)
+function mp4Start(view, reader) {
+  const { u32, u64, root, boxes, box, field, movie, track: tr } = reader
   if (!tr) return movie ? { offsetMs: 0, missing: true } : { offsetMs: 0 }
   const movieScale = u32(field(box(movie, 'mvhd')))
   const media = box(tr, 'mdia')

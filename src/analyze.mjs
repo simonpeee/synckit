@@ -1,7 +1,7 @@
 import { detectTones, measure, median } from './detector.mjs?v=0.59'
-import { audioStart } from './timing.mjs?v=0.59'
-import { extractAudio, decodePackets } from './audio-track.mjs?v=0.59'
-import { videoTrack, decodeFrames } from './video-track.mjs?v=0.59'
+import { audioStart } from './timing.mjs?v=0.61'
+import { extractAudio, decodePackets } from './audio-track.mjs?v=0.61'
+import { videoTrack, decodeFrames, presentationTimes } from './video-track.mjs?v=0.62'
 
 // A 30-second recording can have an eight-times-longer presentation timeline.
 export const maxPlaybackSeconds = 240
@@ -14,7 +14,7 @@ export const durationError = 'Trim the video to four minutes of playback or less
 
 export async function decodeTones(file, signal, frequency = 1000, sensitivity, minimumDb, buffer, slowdown = 1, plot) {
   const bytes = buffer ?? await file.arrayBuffer()
-  const { offsetMs, trackMs, missing } = audioStart(bytes)
+  const { offsetMs, trackMs, missing, sampleRate } = audioStart(bytes)
   if (missing) throw Error('This video has no audio track. Enable the microphone and record again, or import the original video with sound.')
   let context, audio, samples, rate, fallbackTrack
   let start = Number.isFinite(offsetMs) ? offsetMs : 0
@@ -63,7 +63,7 @@ export async function decodeTones(file, signal, frequency = 1000, sensitivity, m
       levels[i] = Math.sqrt(energy / size)
     }
     Object.assign(plot, { origin: start / slowdown, stepMs: size * 1000 / rate / slowdown,
-      levels, frequency, minimumDb })
+      levels, frequency, minimumDb, sampleRate: sampleRate ?? rate })
   }
   return clipTones(samples, rate, frequency, sensitivity, minimumDb, slowdown).map(ms => ms + start)
 }
@@ -157,14 +157,43 @@ function readFrames(video, signal, onProgress, region, fps) {
   })
 }
 
+// Use presentation order, including variable-rate sections. HH:MM:SS is
+// the second in which the containing frame began, even if it spans a second.
+export function clipPosition(timeMs, times, sampleRate, endMs) {
+  const us = Math.round(timeMs * 1000)
+  const frame = times.findLastIndex(ms => Math.round(ms * 1000) <= us)
+  const sample = Math.round(timeMs * sampleRate / 1000)
+  if (frame < 0) return { timecode: null, frame: null, sample }
+  const seconds = Math.floor(times[frame] / 1000)
+  let first = frame
+  while (first > 0 && times[first - 1] >= seconds * 1000) first--
+  const fields = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60, frame - first]
+  const stamp = fields.map(value => String(value).padStart(2, '0')).join(':')
+  // Divide the actual frame interval into 80 parts. For the last frame
+  // prefer the clip end, falling back to the previous interval if unknown.
+  const startUs = Math.round(times[frame] * 1000)
+  const nextUs = Math.round((times[frame + 1] ?? endMs) * 1000)
+  const durationUs = nextUs > startUs ? nextUs - startUs : startUs - Math.round(times[frame - 1] * 1000)
+  const subframe = durationUs > 0 ? Math.min(79, Math.round(80 * (us - startUs) / durationUs)) : 0
+  return { timecode: stamp + '.' + String(subframe).padStart(2, '0'), frame, sample }
+}
+
 export function measureVideo(frames, tones, sensitivity, slowdown = 1, plot) {
   // Restore both clocks before filtering pulse widths and pairing onsets.
-  if (slowdown === 1) return measure(frames, tones, sensitivity, undefined, plot)
-  const corrected = frames.map(({ timeMs, light }) => ({ timeMs: timeMs / slowdown, light }))
-  const onsets = tones.map(ms => ms / slowdown)
+  const corrected = slowdown === 1 ? frames : frames.map(({ timeMs, light }) => ({ timeMs: timeMs / slowdown, light }))
+  const onsets = slowdown === 1 ? tones : tones.map(ms => ms / slowdown)
   // A short real-world flash can span many frames in a slow-motion export.
   const minimumMs = Math.max(30, 65 / slowdown)
-  return measure(corrected, onsets, sensitivity, minimumMs, plot)
+  const result = measure(corrected, onsets, sensitivity, minimumMs, plot)
+  if (result.matches) {
+    const times = plot.frameTimes ?? frames.map(frame => frame.timeMs)
+    for (const match of result.matches) {
+      match.sampleRate = plot.sampleRate
+      match.flashPosition = clipPosition(match.flash * slowdown, times, plot.sampleRate, plot.endMs)
+      match.tonePosition = clipPosition(match.tone * slowdown, times, plot.sampleRate, plot.endMs)
+    }
+  }
+  return result
 }
 
 export async function analyze(file, video, signal, onProgress, frequency = 1000, region = defaultRegion, sensitivity = {}, slowdown = 1) {
@@ -184,7 +213,8 @@ export async function analyze(file, video, signal, onProgress, frequency = 1000,
     video.muted = true
     video.src = url
     let decoded
-    if (track && (fps > 60 || track.duration > 30 || slowdown > 1)) {
+    // Near-60 fps playback can skip the first bright frame on a 60 Hz display.
+    if (track && (fps >= 59 || track.duration > 30 || slowdown > 1)) {
       try {
         decoded = await decodeFrames(bytes, track, local.signal, lightSampler(video, region), onProgress)
       } catch (error) {
@@ -193,12 +223,14 @@ export async function analyze(file, video, signal, onProgress, frequency = 1000,
       if (signal.aborted) throw signal.reason
     }
     // Audio decoding may detach bytes, so finish reading compressed video first.
-    const plot = {}
+    const plot = { frameTimes: decoded ? undefined : presentationTimes(bytes, track) }
     const [frames, tones] = await Promise.all([
       decoded ?? readFrames(video, local.signal, onProgress, region, fps),
       decodeTones(file, local.signal, frequency, sensitivity.tone, sensitivity.minimumDb, bytes, slowdown, plot)
     ])
+    plot.endMs = (Number.isFinite(video.duration) ? video.duration : track?.duration) * 1000
     const result = measureVideo(frames, tones, sensitivity.flash, slowdown, plot)
+    result.sampledTimecode = !decoded && !plot.frameTimes
     if (fps) return { ...result, fps, estimated: false }
     const intervals = frames.slice(1).map((frame, i) => frame.timeMs - frames[i].timeMs)
     return { ...result, fps: 1000 / median(intervals.filter(ms => ms > 0)), estimated: true }

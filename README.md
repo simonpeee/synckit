@@ -113,4 +113,10 @@ If the browser rejects the video during audio decoding, Syncit automatically ext
 
 The analyzer compares timestamps of bright frames with tone onsets and reports the average of matched pairs after outlier filtering. Open **Match details** to review individual delays and graphs. Actual accuracy depends on frame rate, camera and microphone synchronization, browser decoding, room acoustics and distance. The analyzer looks for delays within ±650 ms. For other repeating clips, keep delays below half the pulse interval to avoid matching the wrong flash.
 
+### Comparing matches with an editor
+
+**Match details** shows the flash and tone positions in the original clip before calibration or speed correction. Each frame has 80 subframes, numbered `.00` through `.79`. For example, `00:00:02:05.40` is halfway through the sixth frame that starts in the third second. The frame count resets each second using actual playback timestamps. If the frame table is unavailable, Syncit labels frame numbers estimated from sampled frames.
+
+For variable-rate clips, an editor’s fixed-rate timeline can show different frame numbers. Use the CSV’s zero-based frame and sample columns to locate events from the start of the clip. The sample position describes the detected onset. Tone detection still uses 5 ms windows.
+
 Run `node --test` with Node.js 22 or later. Tests cover positive and negative offsets, noise, missing pulses, inconsistent readings and track start times. Run `python -m unittest discover -s tests` to check that the preview server serves every browser module and keeps local recordings private. To check a physical phone, repeat the measurement with a known receiver delay change and verify that the reading moves by approximately the same amount.

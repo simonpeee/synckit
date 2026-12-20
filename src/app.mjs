@@ -1,7 +1,7 @@
-import { analyze, defaultRegion, fitRegion, maxPlaybackSeconds, durationError, videoSizeError } from './analyze.mjs?v=0.60'
-import { fileVideoInfo, likelyConvertedSloMo } from './video-track.mjs?v=0.59'
+import { analyze, defaultRegion, fitRegion, maxPlaybackSeconds, durationError, videoSizeError } from './analyze.mjs?v=0.63'
+import { fileVideoInfo, likelyConvertedSloMo } from './video-track.mjs?v=0.62'
 import { formatVideoDetails } from './metadata.mjs?v=0.59'
-import { correctedDelay, LiveSession, matchSummary, monitor, openCapture, previewCrop, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.60'
+import { correctedDelay, LiveSession, matchSummary, monitor, openCapture, previewCrop, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.63'
 
 const $ = selector => document.querySelector(selector)
 const isIPhone = /\biPhone\b/i.test(navigator.userAgent)
@@ -150,7 +150,7 @@ function finishLive() {
   showReport(matches, { fps, live: true })
 }
 
-function showReport(matches, { fps, estimated, slowdown = 1, live = false }) {
+function showReport(matches, { fps, estimated, slowdown = 1, live = false, sampledTimecode }) {
   const offset = live ? offsets.live : offsets.video
   $('#videoFps').hidden = live
   $('#videoFps').textContent = Number.isFinite(fps)
@@ -201,16 +201,20 @@ function showReport(matches, { fps, estimated, slowdown = 1, live = false }) {
   details.ontoggle = () => {
     if (!details.open) return
     details.ontoggle = null
-    showPlots(matches, summary, pitch, adjust, offset)
+    showPlots(matches, summary, pitch, adjust, offset, sampledTimecode)
   }
   dialog.onclose = () => { details.ontoggle = null }
 }
 
-function showPlots(matches, { min, max, outliers }, pitch, adjust, offset) {
+function showPlots(matches, { min, max, outliers }, pitch, adjust, offset, sampledTimecode) {
   const dialog = $('#report')
   const list = $('#matchList')
   $('#plotNote').textContent = (offset ? 'Offset ' + signedMs(offset) +
     ' applied to delays and graphs. ' : '') + 'Time from flash in ms. Positive means late audio, negative means early.'
+  if (matches[0].flashPosition) {
+    $('#plotNote').textContent += ' Clip timecodes use HH:MM:SS:FF.ss before calibration. Frames start at 0 each second, with 80 subframes (.00–.79) per frame.' +
+      (sampledTimecode ? ' Frame numbers are estimates from sampled frames.' : '')
+  }
   // Give every plot the same time scale, with the flash at zero.
   const span = Math.ceil((Math.max(Math.abs(adjust(min)), Math.abs(adjust(max))) + 75) / 250) * 250
   const plots = matches.map((match, i) => {
@@ -228,7 +232,20 @@ function showPlots(matches, { min, max, outliers }, pitch, adjust, offset) {
     const canvas = document.createElement('canvas')
     canvas.setAttribute('role', 'img')
     canvas.setAttribute('aria-label', 'Flash at 0 ms, tone at ' + delta.textContent)
-    list.append(heading, canvas)
+    list.append(heading)
+    if (match.flashPosition) {
+      const positions = document.createElement('dl')
+      positions.className = 'clipTimecodes'
+      for (const [name, position] of [['Flash', match.flashPosition], ['Tone', match.tonePosition]]) {
+        const term = document.createElement('dt')
+        const value = document.createElement('dd')
+        term.textContent = name
+        value.textContent = position.timecode ?? 'Before first frame'
+        positions.append(term, value)
+      }
+      list.append(positions)
+    }
+    list.append(canvas)
     const draw = signalGraph(canvas, match, offset, span)
     return () => draw(match.frames, match.levels, match.origin, match.stepMs, match.flash + span,
       { flashTimes: [match.flash], toneTimes: [match.tone] })
@@ -793,7 +810,7 @@ async function processVideo(file, options) {
     }, frequency.value, imported ? options.importRegion : detectionRegion, sensitivity, slowdown)
     if (!session.signal.aborted) {
       state('idle')
-      showReport(result.matches, { fps: result.fps, estimated: result.estimated, slowdown })
+      showReport(result.matches, { ...result, slowdown })
     }
   } catch (e) {
     if (!session.signal.aborted) {
