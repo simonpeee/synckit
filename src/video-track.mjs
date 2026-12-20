@@ -19,7 +19,10 @@ function writingLibrary(reader, track) {
   return vendors.find(id => id && id !== '\0\0\0\0')
 }
 
-export function likelyConvertedSloMo(info, userAgent) {
+export function likelyConvertedSloMo(info, userAgent, { requireMetadata = false } = {}) {
+  const isIPhone = /\biPhone\b/i.test(userAgent)
+  // iCloud can strip camera tags from ordinary 60 fps clips. Include 29.97 fps exports.
+  if (!isIPhone && (!Number.isFinite(info.fps) || Math.abs(info.fps - 30) > 0.05)) return false
   let model = ''
   for (const [key, value] of info.details?.tags ?? []) {
     if (/^com\.apple\.quicktime\.camera/i.test(key)) return false
@@ -27,11 +30,11 @@ export function likelyConvertedSloMo(info, userAgent) {
   }
   if (model) return /^iPhone/i.test(model)
   // Photos exports can retain the segment track after stripping the model.
-  return Boolean(info.appleSegment) || /\biPhone\b/i.test(userAgent)
+  return Boolean(info.appleSegment) || (isIPhone && !requireMetadata)
 }
 
 // Read just the movie metadata, including when it follows a large media payload.
-export async function fileVideoInfo(file) {
+export async function fileVideoInfo(file, includeFrames = false) {
   const info = {}
   let at = 0
   for (let i = 0; i < 128 && at + 8 <= file.size; i++) {
@@ -54,6 +57,7 @@ export async function fileVideoInfo(file) {
       const track = videoTrack(bytes)
       if (!track) break
       info.fps = track.fps
+      if (includeFrames) info.frameTimes = presentationTimes(bytes, track)
       const { reader, table } = track
       info.writingLibrary = writingLibrary(reader, track.track)
       info.appleSegment = [...reader.boxes(reader.movie, 'trak')].some(tr => {

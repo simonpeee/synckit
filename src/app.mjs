@@ -1,7 +1,7 @@
-import { analyze, defaultRegion, fitRegion, maxPlaybackSeconds, durationError, videoSizeError } from './analyze.mjs?v=0.63'
-import { fileVideoInfo, likelyConvertedSloMo } from './video-track.mjs?v=0.62'
+import { analyze, defaultRegion, fitRegion, maxPlaybackSeconds, durationError, videoSizeError } from './analyze.mjs?v=0.80'
+import { fileVideoInfo, likelyConvertedSloMo } from './video-track.mjs?v=0.80'
 import { formatVideoDetails } from './metadata.mjs?v=0.59'
-import { correctedDelay, LiveSession, matchSummary, monitor, openCapture, previewCrop, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.63'
+import { correctedDelay, LiveSession, matchSummary, monitor, openCapture, previewCrop, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.80'
 
 const $ = selector => document.querySelector(selector)
 const isIPhone = /\biPhone\b/i.test(navigator.userAgent)
@@ -147,10 +147,22 @@ function finishLive() {
   $('#sensitivityDialog').close()
   areaDialog.close()
   cancel()
-  showReport(matches, { fps, live: true })
+  completeReport(matches, { fps, live: true })
 }
 
-function showReport(matches, { fps, estimated, slowdown = 1, live = false, sampledTimecode }) {
+function completeReport(matches, options, workspace) {
+  const live = !!options.live
+  const offset = live ? offsets.live : offsets.video
+  const summary = matches.length ? matchSummary(matches) : null
+  const pitch = value => value === 'any' ? 'Any' : value + ' Hz'
+  const tone = matches.length && matches.every(m => m.frequency === matches[0].frequency) ? pitch(matches[0].frequency) : 'Mixed'
+  if (matches.length >= 3) saveMeasurement(correctedDelay(summary.average, offset), tone, live)
+  const show = () => showReport(matches, options, summary, tone)
+  workspace?.showMatches(matches, offset, show)
+  show()
+}
+
+function showReport(matches, { fps, estimated, slowdown = 1, live = false, sampledTimecode }, summary, tone) {
   const offset = live ? offsets.live : offsets.video
   $('#videoFps').hidden = live
   $('#videoFps').textContent = Number.isFinite(fps)
@@ -173,14 +185,10 @@ function showReport(matches, { fps, estimated, slowdown = 1, live = false, sampl
     $('#liveAdvice').textContent = 'Keep your settings unchanged. Frame the flash in Detection Area, check the tone frequency and try again.'
     return
   }
-  const summary = matchSummary(matches)
   const { average, min, max, outliers } = summary
-  const pitch = value => value === 'any' ? 'Any' : value + ' Hz'
-  const tone = matches.every(m => m.frequency === matches[0].frequency) ? pitch(matches[0].frequency) : 'Mixed'
   const adjust = value => correctedDelay(value, offset)
   const delay = adjust(average)
   const preliminary = matches.length < 3
-  if (!preliminary) saveMeasurement(delay, tone, live)
   $('#reportCount').textContent = matches.length + (matches.length === 1 ? ' pair' : ' pairs') + ' matched · ' + tone
   $('#meanDelay').textContent = signedMs(delay)
   $('#reportDirection').textContent = describe(delay)
@@ -329,7 +337,7 @@ function state(name) {
   $('#editOffset').hidden = !idle
   $('#livePanel').hidden = $('#stopLive').hidden = !live
   $('#reference').hidden = !idle
-  $('#videoMode').disabled = $('#liveMode').disabled = !idle
+  $('#advancedMode').disabled = $('#videoMode').disabled = $('#liveMode').disabled = !idle
   frequency.disabled = $('#sensitivityButton').disabled = !idle && !live
   $('#tuningCounts').hidden = !live
   $('#finish').hidden = $('#hint').hidden = !recording
@@ -788,10 +796,23 @@ function setupAreaEditor() {
 }
 const reviewVideo = setupAreaEditor()
 
+const advancedDialog = $('#advanced')
+let editor
+$('#advancedMode').onclick = async () => {
+  try {
+    const { setupAdvanced } = await import('./advanced.mjs?v=0.80')
+    if (current) return
+    editor ??= setupAdvanced(processVideo, cancel)
+    editor.open()
+  } catch (e) {
+    error('Could not open Advanced import. ' + e.message)
+  }
+}
 $('#videoMode').onclick = () => setMode(false)
 $('#liveMode').onclick = () => setMode(true)
 
 function error(message, camera = false) {
+  if (advancedDialog.open) return editor.message(message)
   $('#notice p').textContent = message
   $('#native').hidden = !camera
   $('#notice').hidden = false
@@ -803,17 +824,23 @@ async function processVideo(file, options) {
   session.file = file
   session.options = options
   state('analyzing')
+  const workspace = advancedDialog.open ? editor : null
+  workspace?.busy(true)
   try {
     const result = await analyze(file, $('#scan'), session.signal, (progress, fps) => {
       if (fps) $('#activity').textContent = 'Analyzing ' + formatFps(fps) + ' video…'
       $('progress').value = progress
-    }, frequency.value, imported ? options.importRegion : detectionRegion, sensitivity, slowdown)
+      workspace?.message('Analysing… ' + Math.round(progress * 100) + '%')
+    }, options.frequency ?? frequency.value, imported ? options.importRegion : detectionRegion,
+    options.sensitivity ?? sensitivity, slowdown)
     if (!session.signal.aborted) {
+      workspace?.busy(false)
       state('idle')
-      showReport(result.matches, { ...result, slowdown })
+      completeReport(result.matches, { ...result, slowdown }, workspace)
     }
   } catch (e) {
     if (!session.signal.aborted) {
+      workspace?.busy(false)
       state('idle')
       error(e.message)
     }
@@ -842,6 +869,7 @@ function release(session) {
 
 function cancel() {
   if (!current) return
+  if (current.file) editor?.busy(false)
   current.abort()
   if (current.recorder?.state === 'recording') current.recorder.stop()
   release(current)
@@ -1042,6 +1070,7 @@ for (const input of [$('#file'), $('#camera')]) {
   }
 }
 window.addEventListener('pagehide', () => {
+  advancedDialog.close()
   areaDialog.close()
   cancel()
 })

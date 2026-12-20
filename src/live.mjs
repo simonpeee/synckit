@@ -1,4 +1,4 @@
-import { lightSampler } from './analyze.mjs?v=0.63'
+import { lightSampler } from './analyze.mjs?v=0.80'
 import { detectFlashes, matchPulses, median, toneMeter, toneOnsets, updateSnapshot } from './detector.mjs?v=0.59'
 
 export async function openCapture(devices, { live, camera, audio, signal }) {

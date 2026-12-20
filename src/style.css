@@ -96,6 +96,12 @@ main {
 .modes button { border-radius: 11px; height: 38px; font-size: 15px; width: 106px; color: var(--muted); gap: 7px }
 .modes [aria-pressed="true"] { background: var(--surface); box-shadow: 0 1px 4px #1919281a; color: var(--purple) }
 .modes svg, .tone svg { width: 19px; height: 19px }
+#advancedMode { display: none }
+.advancedGuide { display: none }
+@media (min-width: 800px) {
+  #advancedMode { display: flex; width: 176px }
+  .advancedGuide { display: list-item }
+}
 .tone { position: relative; color: var(--purple); margin-left: auto }
 .tone select {
   appearance: none; -webkit-appearance: none; background: var(--surface); color: #303044;
@@ -110,6 +116,14 @@ main {
   border: 1px solid var(--border); border-radius: 13px; height: 46px; padding: 0 13px;
 }
 #sensitivityButton:disabled { opacity: .5 }
+#clipSettings select {
+  background: var(--track); color: inherit; font: inherit; padding: 8px 12px;
+  border: 1px solid var(--border); border-radius: 8px; min-width: 120px;
+}
+#clipSettings .dimension { display: grid; grid-template-columns: 138px 1fr 76px; gap: 8px }
+#clipSettings .dimension:first-child { display: flex; margin: 14px 0 6px }
+#clipSettings input { width: 100% }
+#clipSettings [name="tone"] { accent-color: #f02c79 }
 #sensitivityDialog .dimension { display: grid; grid-template-columns: 44px 1fr 45px }
 #toneSensitivity { accent-color: #008279 }
 .dimension.threshold { font-size: 14px; gap: 8px; color: var(--threshold) }
@@ -248,7 +262,7 @@ main:has([data-state="live"]) > .intro { display: none }
 #fullArea { margin-left: auto }
 #importWarning, #conversionWarning { margin-top: 14px; padding: 10px 13px; background: var(--track); border-left: 3px solid var(--threshold); border-radius: 8px; font-size: 14px; line-height: 1.45; color: inherit }
 #conversionWarning { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; border: 0 }
-#conversionWarning span:first-child {
+#conversionWarning span:first-child, #advancedWarning > span:first-child {
   flex: none; width: 20px; height: 20px; border: 2px solid; border-radius: 50%;
   color: var(--threshold); font-weight: 700; text-align: center; line-height: 16px;
 }
@@ -607,4 +621,170 @@ dialog .primary, dialog .secondary { margin-top: 22px; height: 52px }
   #signalGraph { height: clamp(100px, 38svh - var(--header-height), 186px) }
   .traceKey { padding-top: 8px; margin: 0 0 4px; font-size: 13px }
   #signals, #liveHint { font-size: 13px }
+}
+
+/* The large-screen viewer and both tracks share the available window. */
+#advanced {
+  --rail: 116px; --row: clamp(60px, 9vh, 92px); --ruler: 32px;
+  --picture: #b49bff; --audio: #ff78ad;
+  width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0;
+  border-radius: 0; padding: 0; background: var(--page); font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+#advanced[open] { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(156px, 1fr) auto auto }
+#advanced[open]:has(#advancedWarning:not([hidden])) { grid-template-rows: auto auto minmax(156px, 1fr) auto auto }
+#advancedWarning {
+  display: flex; align-items: center; gap: 10px; padding: 3px 14px 3px 20px;
+  background: var(--track); font-size: 13px; line-height: 1.45;
+}
+#advancedWarning button { margin-left: auto; font-size: 20px; flex: none }
+#advanced .close { top: 10px; right: 14px; width: 40px; height: 40px }
+#advanced button { border-radius: 8px; min-height: 34px; padding-inline: 10px; gap: 7px }
+#advanced button:disabled { opacity: .45; cursor: default }
+#advanced button:not(:disabled):hover { background-color: var(--track); color: var(--purple) }
+#advanced button svg { width: 18px; height: 18px }
+.editorBar, #advancedTitle, #transport, .transportButtons, .editorAudio, .timelineBar {
+  display: flex; align-items: center; gap: 10px;
+}
+.editorBar, #transport, #timeline { background: var(--surface) }
+.editorBar { padding: 11px 72px 11px 20px; min-height: 60px; border-bottom: 1px solid var(--border) }
+#advancedTitle { font-size: 17px; margin: 0; letter-spacing: -.03em; flex: none }
+#advancedTitle svg { width: 28px; height: 28px; color: var(--purple); stroke-width: 3 }
+#sourceInfo { min-width: 0; flex: 1; margin: 0 14px; padding-left: 20px; border-left: 1px solid var(--border) }
+#sourceInfo > * { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+#sourceFormat { color: var(--muted); font-size: 12px; margin-top: 2px }
+#openClip, #fitTimeline, #resetZone, #clipResults { border: 1px solid var(--border) }
+#advanced #resetZone:disabled { border-color: transparent; opacity: 1; color: var(--muted) }
+#clipResults { color: var(--purple); background: var(--track) }
+.editorBar button { white-space: nowrap }
+#advanced #inspectClip { background: var(--button); color: white; padding-inline: 16px }
+#advanced #inspectClip:hover { filter: brightness(1.15) }
+#monitor { position: relative; background: #08090e; display: grid; place-items: center; min-height: 0 }
+#editorVideo { position: absolute; top: 0; width: 100%; height: calc(100% - 24px); object-fit: contain }
+#zoneSurface {
+  position: absolute; left: 50%; transform: translateX(-50%); overflow: hidden;
+  touch-action: none; cursor: crosshair; user-select: none;
+}
+#flashZone {
+  position: absolute; display: grid; place-items: center; border: 2px solid #bd9aff;
+  box-shadow: 0 0 0 200vmax #05041b80, inset 0 0 0 1px #16083388;
+}
+#flashZone span {
+  position: absolute; cursor: move; color: white; background: #44128fbb;
+  border-radius: 50%; width: 24px; text-align: center; line-height: 24px; font-size: 18px;
+}
+#advanced #clipScrubber {
+  position: absolute; left: 50%; transform: translateX(-50%); height: 24px;
+  cursor: pointer; accent-color: #bb99ff; color-scheme: dark; touch-action: none;
+}
+#monitor:has(#clipScrubber:not([hidden])) #editorMessage { bottom: 34px; pointer-events: none }
+#advanced #dropClip {
+  position: absolute; flex-direction: column; width: min(520px, 80%); height: min(210px, 85%);
+  background: linear-gradient(135deg, #251944, #151627 55%, #211525);
+  border: 1px dashed #81749d; border-radius: 16px; color: #f4f1ff; gap: 10px;
+}
+#advanced #dropClip:hover, #advanced.dragging #monitor { outline: 2px solid #a581ff; outline-offset: -3px }
+#advanced #dropClip svg { width: 32px; height: 32px; color: #ba9cff }
+#dropClip strong { font-size: 19px }
+#dropClip span { font-weight: 400; color: #c1bbd3 }
+#editorMessage {
+  position: absolute; bottom: 12px; background: #1d1d2bee; color: white; font-size: 14px;
+  border: 1px solid #484359; padding: 9px 16px; border-radius: 9px; max-width: 92%;
+}
+#transport { display: grid; grid-template-columns: 1fr auto 1fr; padding: 8px 22px; border-bottom: 1px solid var(--border) }
+.editorReadout { display: flex; align-items: baseline; gap: 14px; white-space: nowrap }
+#editorTime { color: var(--purple); font: 600 16px ui-monospace, monospace }
+#editorFrame, #editorDuration, .editorShortcuts { color: var(--muted); font-size: 13px }
+.transportButtons { gap: 3px }
+#advanced #editorPlay { width: 46px; color: var(--purple); background: var(--track) }
+#advanced #editorPlay svg { width: 22px; height: 22px }
+.editorAudio { justify-content: flex-end; gap: 4px }
+#editorMute.muted { color: var(--purple); background: var(--track) }
+#editorMute.muted::after { content: ""; position: absolute; width: 23px; height: 2px; background: currentColor; transform: rotate(-45deg) }
+#advanced input[type="range"] { accent-color: var(--purple); width: 110px; margin: 0 }
+#advanced #editorVolume { width: 80px }
+#editorSpeed { background: var(--track); border: 0; color: inherit; font: inherit; padding: 6px; border-radius: 6px; margin-left: 8px }
+#timeline { padding: 0 18px 10px }
+.timelineBar { height: 49px; gap: 7px }
+.timelineBar strong { margin-right: 5px }
+[data-marker="A"] { --marker: #59e2c4 }
+[data-marker="B"] { --marker: #ffd369 }
+.markerControls { display: flex; background: var(--track); border-radius: 8px; white-space: nowrap }
+#advanced .markerControls button { padding-inline: 8px; font-size: 13px }
+.markerControls button:first-child::before { content: ""; width: 9px; height: 12px; background: var(--marker); clip-path: polygon(0 0,100% 0,100% 100%,50% 75%,0 100%) }
+.markerControls button + button { border-left: 1px solid var(--border) }
+#markerDelta { white-space: nowrap; font-weight: 650 }
+.timelineMarker { position: absolute; inset: 0; pointer-events: none }
+.timelineMarker::before {
+  content: ""; position: absolute; inset-block: 0; left: clamp(0px, var(--at) - 1px, 100% - 2px);
+  width: 2px; background: var(--marker); box-shadow: 0 0 3px #0009;
+}
+#advanced .timelineMarker button {
+  position: absolute; left: clamp(0px, var(--at) - 12px, 100% - 24px); pointer-events: auto;
+  cursor: ew-resize; touch-action: none; background: var(--marker); color: #13131f;
+  width: 24px; min-height: 24px; padding: 0; border-radius: 5px; font-size: 13px;
+}
+#advanced .timelineMarker button:hover { background: white; color: #13131f }
+.timelineMarker[data-marker="A"] button { top: 0 }
+.timelineMarker[data-marker="B"] button { bottom: 0 }
+.editorShortcuts { margin-inline: auto 12px }
+.editorShortcuts kbd { background: var(--track); font: inherit; padding: 3px 6px; border-radius: 4px }
+.editorShortcuts kbd:last-of-type { margin-left: 12px }
+#advanced :is(#zoomIn,#zoomOut) { font: 22px system-ui; min-width: 34px }
+#zoomFactor { width: 54px; color: var(--muted); text-align: center }
+#editorTracks {
+  display: grid; grid-template-columns: var(--rail) 1fr; background: #13131f; color: #efedff;
+  border-radius: 8px; overflow: hidden;
+}
+.trackNames { background: #242433; display: grid; grid-template-rows: var(--ruler) var(--row) var(--row) }
+.trackNames > * { display: flex; align-items: center; padding-left: 12px; border-bottom: 1px solid #15151f; font-weight: 550 }
+.trackNames span { color: #b8b7ca; font-size: 12px; letter-spacing: .04em }
+#trackView { position: relative; min-width: 0; cursor: crosshair; touch-action: none; overflow: hidden }
+#trackCanvas { position: absolute; width: 100%; height: 100%; inset: 0 }
+#trackCanvas:focus-visible { outline-offset: -2px; outline-color: #bea3ff }
+#matchLayer { position: absolute; inset: var(--ruler) 0 0; pointer-events: none }
+.matchPin {
+  position: absolute; height: 50%; width: 2px; margin-left: -1px; background: var(--pin);
+  box-shadow: 0 0 3px #000;
+}
+.matchPin.flash { top: 0; --pin: var(--picture) }
+.matchPin.tone { bottom: 0; --pin: var(--audio) }
+#advanced #matchLayer button {
+  position: absolute; pointer-events: auto; background: var(--pin); color: #121222;
+  font-size: 12px; font-weight: 700; width: 28px; min-height: 20px; padding: 0;
+  border-radius: 4px; box-shadow: 0 1px 4px #0009;
+}
+#advanced #matchLayer button:hover { background: white }
+.matchPin.tone button { bottom: 2px }
+.matchPin.flash button { top: 2px }
+#playhead {
+  z-index: 1;
+  position: absolute; top: 0; bottom: 0; width: 2px; background: #ff535e;
+  box-shadow: 0 0 3px #0009; pointer-events: none;
+}
+#playhead::before {
+  content: ""; position: absolute; left: -5px; top: 0; width: 12px; height: 14px;
+  clip-path: polygon(0 0,100% 0,100% 55%,50% 100%,0 55%); background: inherit;
+}
+#audioMessage { position: absolute; bottom: calc(var(--row) / 2 - 8px); left: 16px; color: #ffcfe3; pointer-events: none }
+#panTrack { margin: 10px 0 0 var(--rail); height: 12px; border-radius: 8px; background: var(--page); cursor: pointer; touch-action: none }
+#panWindow { position: relative; height: 100%; background: var(--muted); border-radius: inherit; opacity: .6; cursor: grab }
+#panWindow::before { content: ""; position: absolute; inset: -5px -6px }
+#panWindow:hover { opacity: 1 }
+@media (max-width: 1200px) {
+  .editorShortcuts { display: none }
+  #zoomOut { margin-left: auto }
+}
+@media (max-width: 960px) {
+  .editorBar { gap: 6px; padding-left: 12px; padding-right: 62px }
+  #sourceInfo { margin: 0 4px; padding-left: 10px }
+  #advanced .editorBar button { padding-inline: 7px }
+  #editorDuration { display: none }
+  #advanced { --rail: 100px }
+  .editorReadout { flex-direction: column; gap: 2px }
+}
+@media (max-height: 630px) {
+  #advanced { --row: 50px; --ruler: 27px }
+  .timelineBar { height: 40px }
+  #transport { padding-block: 4px }
 }

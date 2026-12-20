@@ -1,7 +1,7 @@
 import { detectTones, measure, median } from './detector.mjs?v=0.59'
 import { audioStart } from './timing.mjs?v=0.61'
 import { extractAudio, decodePackets } from './audio-track.mjs?v=0.61'
-import { videoTrack, decodeFrames, presentationTimes } from './video-track.mjs?v=0.62'
+import { videoTrack, decodeFrames, presentationTimes } from './video-track.mjs?v=0.80'
 
 // A 30-second recording can have an eight-times-longer presentation timeline.
 export const maxPlaybackSeconds = 240
@@ -12,8 +12,9 @@ export function videoSizeError(size) {
 
 export const durationError = 'Trim the video to four minutes of playback or less.'
 
-export async function decodeTones(file, signal, frequency = 1000, sensitivity, minimumDb, buffer, slowdown = 1, plot) {
+export async function decodeAudio(file, signal, buffer) {
   const bytes = buffer ?? await file.arrayBuffer()
+  if (signal?.aborted) throw signal.reason
   const { offsetMs, trackMs, missing, sampleRate } = audioStart(bytes)
   if (missing) throw Error('This video has no audio track. Enable the microphone and record again, or import the original video with sound.')
   let context, audio, samples, rate, fallbackTrack
@@ -53,6 +54,11 @@ export async function decodeTones(file, signal, frequency = 1000, sensitivity, m
     const end = Math.round((trimMs + editDurationMs) * rate / 1000)
     samples = samples.subarray(first, end)
   }
+  return { samples, rate, start, sampleRate: sampleRate ?? rate }
+}
+
+export async function decodeTones(file, signal, frequency = 1000, sensitivity, minimumDb, buffer, slowdown = 1, plot) {
+  const { samples, rate, start, sampleRate } = await decodeAudio(file, signal, buffer)
   if (plot) {
     // Keep RMS levels in real time, independent of the pitch filter.
     const size = Math.round(rate * .005)
@@ -63,7 +69,7 @@ export async function decodeTones(file, signal, frequency = 1000, sensitivity, m
       levels[i] = Math.sqrt(energy / size)
     }
     Object.assign(plot, { origin: start / slowdown, stepMs: size * 1000 / rate / slowdown,
-      levels, frequency, minimumDb, sampleRate: sampleRate ?? rate })
+      levels, frequency, minimumDb, sampleRate })
   }
   return clipTones(samples, rate, frequency, sensitivity, minimumDb, slowdown).map(ms => ms + start)
 }
@@ -159,16 +165,20 @@ function readFrames(video, signal, onProgress, region, fps) {
 
 // Use presentation order, including variable-rate sections. HH:MM:SS is
 // the second in which the containing frame began, even if it spans a second.
+export function frameStamp(times, frame) {
+  const seconds = Math.floor(times[frame] / 1000)
+  let first = frame
+  while (first > 0 && times[first - 1] >= seconds * 1000) first--
+  const fields = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60, frame - first]
+  return fields.map(value => String(value).padStart(2, '0')).join(':')
+}
+
 export function clipPosition(timeMs, times, sampleRate, endMs) {
   const us = Math.round(timeMs * 1000)
   const frame = times.findLastIndex(ms => Math.round(ms * 1000) <= us)
   const sample = Math.round(timeMs * sampleRate / 1000)
   if (frame < 0) return { timecode: null, frame: null, sample }
-  const seconds = Math.floor(times[frame] / 1000)
-  let first = frame
-  while (first > 0 && times[first - 1] >= seconds * 1000) first--
-  const fields = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60, frame - first]
-  const stamp = fields.map(value => String(value).padStart(2, '0')).join(':')
+  const stamp = frameStamp(times, frame)
   // Divide the actual frame interval into 80 parts. For the last frame
   // prefer the clip end, falling back to the previous interval if unknown.
   const startUs = Math.round(times[frame] * 1000)

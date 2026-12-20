@@ -45,6 +45,27 @@ test('import preview reads frame rate before or after the video payload', async 
   assert.deepEqual(await fileVideoInfo(new Blob([extended.subarray(0, 10)])), {})
 })
 
+test('metadata alone does not flag a normal 30 fps MP4 as converted slo-mo', async () => {
+  const file = new Blob([readFileSync(new URL('../assets/sync-test.mp4', import.meta.url))])
+  const info = await fileVideoInfo(file, true)
+  assert.equal(likelyConvertedSloMo(info), false)
+  assert.equal(likelyConvertedSloMo({}), false)
+  assert.equal(likelyConvertedSloMo({ appleSegment: true }), false)
+})
+
+test('outside iPhone only 30 fps Apple exports trigger the conversion warning', () => {
+  const details = { tags: new Map([['com.apple.quicktime.model', 'iPhone Air']]) }
+  for (const fps of [30, 29.97]) {
+    assert.equal(likelyConvertedSloMo({ details, fps }, 'Macintosh'), true)
+  }
+  for (const fps of [undefined, 24, 25, 29, 31, 59.976, 60, 120, 240]) {
+    assert.equal(likelyConvertedSloMo({ details, fps }, 'Android'), false)
+    assert.equal(likelyConvertedSloMo({ details, fps }, 'iPhone'), true)
+  }
+  assert.equal(likelyConvertedSloMo({}, 'iPhone', { requireMetadata: true }), false)
+  assert.equal(likelyConvertedSloMo({ details, fps: 60 }, 'iPhone', { requireMetadata: true }), true)
+})
+
 test('iPhone warns when Apple camera tags are missing even on a QuickTime MOV', () => {
   const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS like Mac OS X)'
   const tags = new Map([['com.apple.quicktime.model', 'iPhone Air'],
@@ -52,7 +73,7 @@ test('iPhone warns when Apple camera tags are missing even on a QuickTime MOV', 
   const exported = { container: 'MOV', fps: 120, writingLibrary: 'Apple QuickTime', details: { tags } }
   assert.equal(likelyConvertedSloMo(exported, iphone), true)
   assert.equal(likelyConvertedSloMo({}, iphone), true)
-  assert.equal(likelyConvertedSloMo(exported, 'Mozilla/5.0 (Macintosh)'), true)
+  assert.equal(likelyConvertedSloMo(exported, 'Mozilla/5.0 (Macintosh)'), false)
   tags.set('com.apple.quicktime.camera.lens_model', 'iPhone Air back camera')
   assert.equal(likelyConvertedSloMo(exported, iphone), false)
   assert.equal(likelyConvertedSloMo(exported, 'Mozilla/5.0 (Macintosh)'), false)
@@ -62,12 +83,13 @@ test('iPhone warns when Apple camera tags are missing even on a QuickTime MOV', 
 test('desktop imports recognize Apple exports with a stripped model but respect an explicit device model', () => {
   const desktop = 'Mozilla/5.0 (Windows NT 10.0)'
   assert.equal(likelyConvertedSloMo({}, desktop), false)
-  assert.equal(likelyConvertedSloMo({ appleSegment: true }, desktop), true)
+  assert.equal(likelyConvertedSloMo({ appleSegment: true, fps: 30 }, desktop), true)
+  assert.equal(likelyConvertedSloMo({ appleSegment: true, fps: 60 }, desktop), false)
   const tags = new Map([['com.apple.quicktime.model', 'iPad Pro']])
-  assert.equal(likelyConvertedSloMo({ appleSegment: true, details: { tags } }, desktop), false)
+  assert.equal(likelyConvertedSloMo({ appleSegment: true, fps: 30, details: { tags } }, desktop), false)
   tags.clear()
   tags.set('com.apple.quicktime.camera.lens_model', 'iPhone Air back camera')
-  assert.equal(likelyConvertedSloMo({ appleSegment: true, details: { tags } }, desktop), false)
+  assert.equal(likelyConvertedSloMo({ appleSegment: true, fps: 30, details: { tags } }, desktop), false)
 })
 
 test('video rate comes from the picture track independently of audio timing', () => {

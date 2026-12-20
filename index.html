@@ -18,8 +18,8 @@
     applyAppearance()
     systemDark.addEventListener('change', applyAppearance)
   </script>
-  <link rel="stylesheet" href="src/style.css?v=0.61">
-  <script type="module" src="src/app.mjs?v=0.66"></script>
+  <link rel="stylesheet" href="src/style.css?v=0.78">
+  <script type="module" src="src/app.mjs?v=0.80"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -41,7 +41,7 @@
 
   <header>
     <div class="bar">
-      <h1 class="brand"><svg><use href="#logo"/></svg><span>Syncit <small class="version">v0.66</small></span></h1>
+      <h1 class="brand"><svg><use href="#logo"/></svg><span>Syncit <small class="version">v0.80</small></span></h1>
       <nav aria-label="Tools">
         <label class="appearance" title="Appearance">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 0 0 18Z"/></svg>
@@ -64,6 +64,7 @@
         <div class="modes" role="group" aria-label="Measurement mode">
           <button id="liveMode" aria-pressed="true"><svg><use href="#radio"/></svg>Live</button>
           <button id="videoMode" aria-pressed="false"><svg><use href="#video"/></svg>Video</button>
+          <button id="advancedMode" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="7" rx="1"/><path d="M2 16h7m5 0h8M2 20h7m5 0h8M12 2v20"/></svg>Advanced import</button>
         </div>
         <label class="tone">
           <svg aria-hidden="true"><use href="#wave"/></svg>
@@ -311,6 +312,7 @@
         <li><strong>Play a test video on your TV.</strong>Choose a video with repeating flashes and tones from the YouTube playlist. Match the tone frequency in Syncit or choose Any if you’re unsure.</li>
         <li><strong>Measure from your seat.</strong>In Live, use Detection Area to frame the flash and stop after at least three matches. In Video, record or import a clip, scrub to a flash and fit the purple box over it.</li>
         <li><strong>Import the original video.</strong>For iPhone Slo-mo, use Choose File. Syncit reads frame timing automatically. A converted 30 fps export may have lost the original timing.</li>
+        <li class="advancedGuide"><strong>Inspect a clip in Advanced import.</strong>Drag across either track to scrub. Use ← and → to step by frame or hold Alt with either arrow to step by one second. Press Space to play or pause and + or − to zoom. Drag on the video to select the flash detection zone, then choose Analyse. Matching numbers on the tracks identify each flash and tone. Select Results for the full report.</li>
         <li><strong>Adjust and check again.</strong>Follow the suggested change on your receiver or TV, then repeat the test with the same input and sound mode. Aim for 0 ms. If you can’t get an exact match, choose the setting that leaves audio slightly late rather than early.</li>
       </ol>
       <p>Allow camera and microphone access for Live. Preview latency can affect the estimate. Confirm with Video and keep the expected offset within ±650 ms.</p>
@@ -323,6 +325,118 @@
     <div class="dialogBody" id="entries" tabindex="0" role="region" aria-label="Saved measurements"></div>
     <button id="clear" class="secondary">Clear history</button>
   </dialog>
+  <dialog id="clipSettings" aria-labelledby="clipSettingsTitle">
+    <h2 id="clipSettingsTitle">Analysis settings</h2>
+    <form>
+      <label class="dimension">Tone frequency
+        <select name="frequency" autofocus></select>
+      </label>
+      <label class="dimension">Flash sensitivity
+        <input type="range" name="flash" min="0" max="100">
+        <output></output>
+      </label>
+      <label class="dimension">Tone sensitivity
+        <input type="range" name="tone" min="0" max="100">
+        <output></output>
+      </label>
+      <label class="dimension threshold">Minimum audio level
+        <input type="range" name="minimumDb" min="-80" max="0">
+        <output></output>
+      </label>
+      <p class="fine">Set the minimum above room noise and below the tone peaks. These settings apply only to this clip.</p>
+      <button class="primary" type="submit">Start analysis</button>
+    </form>
+  </dialog>
+  <dialog id="sloMoWarning" aria-labelledby="sloMoTitle" aria-describedby="sloMoMessage">
+    <h2 id="sloMoTitle">Slo-mo timing warning</h2>
+    <p id="sloMoMessage"></p>
+    <form method="dialog">
+      <button class="primary" autofocus>Continue</button>
+    </form>
+  </dialog>
+  <dialog id="advanced" aria-labelledby="advancedTitle">
+    <div class="editorBar">
+      <h2 id="advancedTitle"><svg><use href="#logo"/></svg>Advanced import</h2>
+      <div id="sourceInfo"><strong id="sourceName"></strong><span id="sourceFormat"></span></div>
+      <input type="file" id="advancedFile" accept="video/*,video/quicktime,.mov,.mp4,.m4v" hidden>
+      <button id="openClip"><svg><use href="#upload"/></svg>Open clip</button>
+      <button id="resetZone" hidden>Full frame</button>
+      <button id="clipResults" hidden>Results</button>
+      <button id="inspectClip" aria-haspopup="dialog" disabled>Analyse</button>
+    </div>
+    <div id="advancedWarning" hidden>
+      <span aria-hidden="true">!</span>
+      <span role="alert"></span>
+      <button aria-label="Dismiss slo-mo warning" title="Dismiss">×</button>
+    </div>
+    <div id="monitor">
+      <video id="editorVideo" playsinline preload="auto" disablepictureinpicture></video>
+      <div id="zoneSurface" hidden title="Drag to draw a flash detection zone">
+        <div id="flashZone"><span title="Drag to move the detection zone">✥</span></div>
+      </div>
+      <input id="clipScrubber" type="range" min="0" step="any" value="0" aria-label="Full clip position" hidden>
+      <button id="dropClip">
+        <svg><use href="#upload"/></svg>
+        <strong>Drop a video here or browse</strong>
+        <span>Up to 200 MB · 4 minutes</span>
+      </button>
+      <div id="editorMessage" role="status" hidden></div>
+    </div>
+    <div id="transport">
+      <div class="editorReadout"><output id="editorTime">00:00:00:00.00</output><span id="editorFrame">Frame 0</span></div>
+      <div class="transportButtons">
+        <button id="toStart" title="Start (Home)" aria-label="Go to start"><svg viewBox="0 0 24 24"><path d="M5 5v14m14-14L8 12l11 7z"/></svg></button>
+        <button id="prevFrame" title="Previous frame (←)" aria-label="Previous frame"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+        <button id="editorPlay" title="Play or pause (Space)" aria-label="Play"><svg viewBox="0 0 24 24"><use href="#play"/></svg></button>
+        <button id="nextFrame" title="Next frame (→)" aria-label="Next frame"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+        <button id="toEnd" title="End (End)" aria-label="Go to end"><svg viewBox="0 0 24 24"><path d="M19 5v14M5 5l11 7-11 7z"/></svg></button>
+      </div>
+      <div class="editorAudio">
+        <button id="editorMute" aria-label="Mute" title="Mute (M)"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6M19 6q6 6 0 12"/></svg></button>
+        <input id="editorVolume" type="range" min="0" max="1" value="1" step=".01" aria-label="Volume">
+        <select id="editorSpeed" aria-label="Playback speed">
+          <option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option>
+        </select>
+      </div>
+    </div>
+    <section id="timeline" aria-label="Clip timeline">
+      <div class="timelineBar">
+        <strong>Timeline</strong><span id="editorDuration"></span>
+        <div class="markerControls" data-marker="A">
+          <button id="markA">Add A</button>
+          <button id="removeA" title="Remove marker A" aria-label="Remove marker A" hidden>×</button>
+        </div>
+        <div class="markerControls" data-marker="B">
+          <button id="markB">Add B</button>
+          <button id="removeB" title="Remove marker B" aria-label="Remove marker B" hidden>×</button>
+        </div>
+        <output id="markerDelta" aria-label="Time between markers"></output>
+        <span class="editorShortcuts"><kbd>←</kbd> <kbd>→</kbd> Frame · Alt + arrows 1 s <kbd>Space</kbd> Play / pause</span>
+        <button id="zoomOut" title="Zoom out (−)" aria-label="Zoom out">−</button>
+        <input type="range" id="timelineZoom" min="0" max="10" step="0.05" value="0" aria-label="Timeline zoom">
+        <button id="zoomIn" title="Zoom in (+)" aria-label="Zoom in">+</button>
+        <output id="zoomFactor" for="timelineZoom">1×</output>
+        <button id="fitTimeline" title="Fit timeline (0)">Fit</button>
+      </div>
+      <div id="editorTracks">
+        <div class="trackNames">
+          <span>Source</span>
+          <div>Video</div>
+          <div>Audio</div>
+        </div>
+        <div id="trackView">
+          <canvas id="trackCanvas" tabindex="0" role="slider" aria-label="Video position" aria-valuemin="0" aria-valuenow="0"></canvas>
+          <div id="matchLayer"></div>
+          <span id="playhead"></span>
+          <div class="timelineMarker" data-marker="A" hidden><button title="Drag marker A" aria-label="Marker A">A</button></div>
+          <div class="timelineMarker" data-marker="B" hidden><button title="Drag marker B" aria-label="Marker B">B</button></div>
+          <span id="audioMessage"></span>
+        </div>
+      </div>
+      <div id="panTrack"><div id="panWindow"></div></div>
+    </section>
+  </dialog>
+
   <dialog class="scrollDialog" id="report" aria-labelledby="report-heading">
     <h2 id="report-heading">Test Result</h2>
     <div class="dialogBody" tabindex="0" role="region" aria-labelledby="report-heading">

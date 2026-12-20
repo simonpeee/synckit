@@ -97,6 +97,20 @@ After recording or importing, **Detection Area** opens before analysis. Each new
 
 For home theater measurements, use a recording of the actual screen and speakers. Imports are limited to four minutes of playback and 200 MB.
 
+### Advanced import
+
+On displays at least 800 CSS pixels wide, select **Advanced import**. Drop a video onto the viewer or use **Open clip**. The viewer and timeline use the clip's original timing before calibration. **Video** shows a filmstrip. **Audio** shows the first audio channel, scaled to its loudest peak.
+
+- Drag the scrubber under the video to move anywhere in the clip without changing zoom. Drag on either track or the ruler for finer control. Press **Space** to play or pause, **←** or **→** to step one frame, and **Home** or **End** to jump to either end. Hold **Alt** with **←** or **→** to step one second backward or forward.
+- Use **+**, **−**, the zoom slider or the mouse wheel to zoom. Drag the bar beneath the tracks to pan. **Fit** or **0** shows the entire clip. Zoom in to see individual numbered frames.
+- The Source ruler switches from whole seconds to frame timecodes and then to subframes as you zoom in. Each frame spans 80 subframes, even when the frame duration changes.
+- Choose **Add A** and **Add B** at two playhead positions to measure the time between them in milliseconds. Drag either letter on the tracks to adjust it. **Go to A** or **Go to B** returns to that marker at any zoom. Select **×** beside a marker to remove it.
+- Drag on the preview to draw the flash detection zone. Drag its centre to move it, draw again to resize, or choose **Full frame** to reset. Changing the zone clears previous matches.
+- Choose **Analyse** to review the tone frequency, flash and tone sensitivities, and minimum audio level in dBFS. **Start analysis** measures the entire clip and remembers these settings for this clip only. **Test Result** opens automatically. Close it to inspect the timeline, then use **Results** to reopen the summary and graphs.
+- Matching numbers mark flash and tone onsets at their original clip times. Click a number to seek, or zoom in to separate nearby labels. Hover for the delay with the Video calibration offset applied.
+
+Frame stepping uses presentation timestamps, including variable-rate footage. When the browser cannot read the frame table, the editor labels frame positions as approximate and uses the reported rate or 30 fps.
+
 ### iPhone Slo-mo
 
 Tap **Import video**, then **Choose File** to select the original. Importing from Photos will convert the clip to 30 fps. Syncit warns on any device when an iPhone video lacks Apple camera tags. If the model is missing, Syncit uses an Apple segment identifier or an iPhone browser as a clue. Other videos can also lack these tags, so you can continue with the import.
