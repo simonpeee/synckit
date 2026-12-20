@@ -93,6 +93,10 @@ Tap **Start recording** and capture at least three flashes. Stop manually or wai
 
 For home theater measurements, use a recording of the actual screen and speakers. Imports are limited to 30 seconds and 120 MB.
 
+Import the original **120 fps** or **240 fps** MP4 or MOV with sound at normal speed. A slow-motion export can change the timeline and the measured delay. Video results show the file’s frame rate and milliseconds per frame. When track timing is unavailable, the rate is estimated from sampled frames and may be lower than the capture rate.
+
+For high frame rates Syncit decodes supported H.264 and HEVC tracks directly. When direct decoding is unavailable, it slows playback for sampling and keeps the original timestamps. This can take up to eight times the clip duration. The Video calibration offset applies to both recordings and imports independently of Live.
+
 If the browser rejects the video during audio decoding, Syncit automatically extracts the AAC track from supported MOV and MP4 files and retries as M4A. On browsers with WebCodecs, it can also decode AAC packets directly. Both retries run on the device. A missing audio track requires a new recording with microphone access or the original file with sound.
 
 ## Measurement and testing

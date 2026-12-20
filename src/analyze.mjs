@@ -1,9 +1,10 @@
-import { detectTones, measure } from './detector.mjs?v=0.2'
+import { detectTones, measure, median } from './detector.mjs?v=0.2'
 import { audioStart } from './timing.mjs'
-import { extractAudio, decodePackets } from './audio-track.mjs'
+import { extractAudio, decodePackets } from './audio-track.mjs?v=0.29'
+import { videoTrack, decodeFrames } from './video-track.mjs'
 
-export async function decodeTones(file, signal, frequency = 1000, sensitivity, minimumDb) {
-  const bytes = await file.arrayBuffer()
+export async function decodeTones(file, signal, frequency = 1000, sensitivity, minimumDb, buffer) {
+  const bytes = buffer ?? await file.arrayBuffer()
   const { offsetMs, trackMs, missing } = audioStart(bytes)
   if (missing) throw Error('This video has no audio track. Enable the microphone and record again, or import the original video with sound.')
   let context, audio, samples, rate
@@ -58,10 +59,10 @@ export function lightSampler(video, region = defaultRegion) {
   canvas.width = 32
   canvas.height = 18
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
-  return () => {
-    const w = video.videoWidth, h = video.videoHeight
+  return (source = video) => {
+    const w = source.videoWidth ?? source.displayWidth, h = source.videoHeight ?? source.displayHeight
     const area = typeof region === 'function' ? region(w, h) : region
-    ctx.drawImage(video, w * area.x, h * area.y, w * area.width, h * area.height, 0, 0, 32, 18)
+    ctx.drawImage(source, w * area.x, h * area.y, w * area.width, h * area.height, 0, 0, 32, 18)
     const pixels = ctx.getImageData(0, 0, 32, 18).data
     let light = 0
     for (let i = 0; i < pixels.length; i += 4) {
@@ -71,13 +72,14 @@ export function lightSampler(video, region = defaultRegion) {
   }
 }
 
-function readFrames(video, signal, onProgress, region) {
+function readFrames(video, signal, onProgress, region, fps) {
   const sampleLight = lightSampler(video, region)
   const frames = []
   return new Promise((resolve, reject) => {
     let callback
     let finished = false
-    const timeout = setTimeout(() => finish(Error('Video stalled. Keep this page open and try a shorter recording.')), 42000)
+    const speed = fps > 60 ? Math.max(.125, 30 / fps) : 1
+    const timeout = setTimeout(() => finish(Error('Video stalled. Keep this page open and try a shorter recording.')), 12000 + 30100 / speed)
     function finish(error) {
       if (finished) return
       finished = true
@@ -105,6 +107,7 @@ function readFrames(video, signal, onProgress, region) {
         finish(Error('Trim the video to 30 seconds or less.'))
       }
     }
+    video.playbackRate = speed
     callback = video.requestVideoFrameCallback(sample)
     video.play().catch(() => finish(Error('Playback failed. Keep this page visible and try another video.')))
   })
@@ -118,16 +121,35 @@ export async function analyze(file, video, signal, onProgress, frequency = 1000,
   const stop = () => local.abort()
   signal.addEventListener('abort', stop)
   try {
+    const bytes = await file.arrayBuffer()
+    if (signal.aborted) throw signal.reason
+    const track = videoTrack(bytes)
+    const fps = track?.fps
+    onProgress(0, fps)
     video.muted = true
     video.src = url
+    let decoded
+    if (fps > 60) {
+      try {
+        decoded = await decodeFrames(bytes, track, local.signal, lightSampler(video, region), onProgress)
+      } catch (error) {
+        if (!signal.aborted) console.warn('Using native video playback', error.name)
+      }
+      if (signal.aborted) throw signal.reason
+    }
+    // Audio decoding may detach bytes, so finish reading compressed video first.
     const [frames, tones] = await Promise.all([
-      readFrames(video, local.signal, onProgress, region),
-      decodeTones(file, local.signal, frequency, sensitivity.tone, sensitivity.minimumDb)
+      decoded ?? readFrames(video, local.signal, onProgress, region, fps),
+      decodeTones(file, local.signal, frequency, sensitivity.tone, sensitivity.minimumDb, bytes)
     ])
-    return measure(frames, tones, sensitivity.flash)
+    const result = measure(frames, tones, sensitivity.flash)
+    if (fps) return { ...result, fps, estimated: false }
+    const intervals = frames.slice(1).map((frame, i) => frame.timeMs - frames[i].timeMs)
+    return { ...result, fps: 1000 / median(intervals.filter(ms => ms > 0)), estimated: true }
   } finally {
     signal.removeEventListener('abort', stop)
     stop()
+    video.playbackRate = 1
     video.removeAttribute('src')
     video.load()
     URL.revokeObjectURL(url)

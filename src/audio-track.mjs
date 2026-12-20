@@ -70,7 +70,7 @@ function decoderConfig(bytes) {
 
 // Photos exports usually interleave audio chunks with video. Follow the sample
 // tables rather than looking for byte patterns in the compressed picture data.
-function readChunks(reader, table, append) {
+export function readChunks(reader, table, append) {
   const { box, u32, u64 } = reader
   const sizes = box(table, 'stsz').start
   const count = u32(sizes + 8)
@@ -84,7 +84,7 @@ function readChunks(reader, table, append) {
   for (let chunk = 1; chunk <= u32(offsets.start + 4); chunk++) {
     if (row + 12 < map.end && u32(row + 12) === chunk) row += 12
     const n = u32(row + 4)
-    if (!n || sample + n > count) throw Error('Invalid audio chunk')
+    if (!n || sample + n > count) throw Error('Invalid sample chunk')
     let pos = wide ? u64(offsets.start + 8 * chunk) : u32(offsets.start + 4 + 4 * chunk)
     for (let i = 0; i < n; i++, sample++) {
       const size = fixed || u32(sizes + 12 + 4 * sample)
@@ -92,7 +92,7 @@ function readChunks(reader, table, append) {
       pos += size
     }
   }
-  if (sample !== count) throw Error('Incomplete audio samples')
+  if (sample !== count) throw Error('Incomplete track samples')
 }
 
 // Fragmented MP4 stores sample sizes and locations in track runs instead.

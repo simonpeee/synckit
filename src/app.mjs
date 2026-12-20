@@ -1,5 +1,5 @@
-import { analyze, defaultRegion, fitRegion } from './analyze.mjs?v=0.20'
-import { correctedDelay, LiveSession, matchSummary, monitor, openCapture, previewCrop, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.28'
+import { analyze, defaultRegion, fitRegion } from './analyze.mjs?v=0.29'
+import { correctedDelay, LiveSession, matchSummary, monitor, openCapture, previewCrop, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.29'
 
 const $ = selector => document.querySelector(selector)
 $('#appearance').value = themeChoice
@@ -119,7 +119,11 @@ function saveMeasurement(delayMs, tone, live) {
   saveHistory()
 }
 
-function showResult({ delayMs, count }) {
+function formatFps(fps) {
+  return Number(fps.toFixed(2)) + ' fps'
+}
+
+function showResult({ delayMs, count, fps, estimated }) {
   const offset = offsets.video
   delayMs = correctedDelay(delayMs, offset)
   const tone = frequency.selectedOptions[0].text
@@ -128,14 +132,16 @@ function showResult({ delayMs, count }) {
   $('#direction').textContent = describe(delayMs)
   $('#matches').textContent = count + ' pairs matched · ' + tone
   if (offset) $('#matches').textContent += ' · Offset ' + signedMs(offset)
+  $('#videoFps').textContent = Number.isFinite(fps)
+    ? (estimated ? 'Estimated ' : '') + formatFps(fps) + ' · ' + (1000 / fps).toFixed(2) + ' ms per frame'
+    : 'Frame rate unavailable'
   $('#advice').textContent = adjustment(delayMs)
   $('#result').showModal()
 }
 
-function adjustment(delayMs, live = false) {
+function adjustment(delayMs) {
   return Math.abs(delayMs) <= 20
-    ? live ? 'The average is close to zero. Leave your settings as they are.'
-      : 'The difference is within about one camera frame. Leave your settings as they are.'
+    ? 'The difference is close to zero. Leave your settings as they are.'
     : delayMs < 0
       ? 'Increase audio delay on your receiver or TV by about ' + Math.abs(delayMs) + ' ms.'
       : 'Reduce audio delay by about ' + delayMs + ' ms. If it’s already at zero, try bypassing audio processing or delaying video.'
@@ -188,7 +194,7 @@ function showReport(matches, fps) {
   $('#maxDelay').textContent = signedMs(adjust(max))
   $('#liveAdvice').textContent = preliminary
     ? 'Preliminary result. Capture at least three pairs before adjusting. This run was not saved.'
-    : adjustment(delay, true)
+    : adjustment(delay)
   const interval = fps > 0 ? 'At ' + fps.toFixed(1) + ' fps, frames are about ' + Math.round(1000 / fps) + ' ms apart.'
     : 'At 30 fps, frames are about 33 ms apart.'
   $('#frameNote').textContent = interval + ' Frame timing and mic latency limit precision. Retest after adjusting. If you can’t reach 0 ms, favour slightly late audio over early audio.'
@@ -539,7 +545,8 @@ async function processVideo(file) {
   session.file = file
   state('analyzing')
   try {
-    const result = await analyze(file, $('#scan'), session.signal, progress => {
+    const result = await analyze(file, $('#scan'), session.signal, (progress, fps) => {
+      if (fps) $('#activity').textContent = 'Analyzing ' + formatFps(fps) + ' video…'
       $('progress').value = progress
     }, frequency.value, detectionRegion, sensitivity)
     if (!session.signal.aborted) {
