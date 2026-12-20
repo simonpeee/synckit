@@ -99,7 +99,7 @@ For home theater measurements, use a recording of the actual screen and speakers
 
 ### iPhone Slo-mo
 
-Tap **Import video**, then **Choose File** to select the original. Importing from Photos can convert the clip to 30 fps. On iPhone, Syncit warns when a 30 fps MP4 has no identified writing library and contains an Apple segment identifier or has a .MOV filename. These are clues to conversion, so the warning lets you continue.
+Tap **Import video**, then **Choose File** to select the original. Importing from Photos can convert the clip to 30 fps. On iPhone, Syncit warns when it finds no Apple QuickTime metadata keys beginning with `com.apple.quicktime.camera`. Other videos can also lack these tags, so you can continue with the import.
 
 Syncit reads frame timing automatically. A converted file can lose the original frame timestamps. Import an original with sound for accurate timing. When track timing is unavailable, the results estimate the rate from sampled frames.
 

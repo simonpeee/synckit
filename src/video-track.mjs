@@ -20,9 +20,11 @@ function writingLibrary(reader, track) {
 }
 
 export function likelyConvertedSloMo(info, userAgent) {
-  return /\biPhone\b/i.test(userAgent) && !info.writingLibrary &&
-    info.container === 'MP4' && Math.abs(info.fps - 30) < .1 &&
-    (info.appleSegment || info.movName)
+  if (!/\biPhone\b/i.test(userAgent)) return false
+  for (const [key] of info.details?.tags ?? []) {
+    if (/^com\.apple\.quicktime\.camera/i.test(key)) return false
+  }
+  return true
 }
 
 // Read just the movie metadata, including when it follows a large media payload.
@@ -50,7 +52,6 @@ export async function fileVideoInfo(file) {
       info.fps = track.fps
       const { reader, table } = track
       info.writingLibrary = writingLibrary(reader, track.track)
-      info.movName = /\.mov$/i.test(file.name ?? '')
       info.appleSegment = [...reader.boxes(reader.movie, 'trak')].some(tr => {
         const media = reader.box(tr, 'mdia')
         const handler = reader.box(media, 'hdlr')

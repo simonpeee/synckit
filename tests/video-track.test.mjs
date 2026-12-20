@@ -25,7 +25,7 @@ test('import preview reads frame rate before or after the video payload', async 
   extended.write('mdat', 4)
   extended.writeBigUInt64BE(32n, 8)
   const video = { codec: 'H.264', fps: 30, width: 1280, height: 720,
-    writingLibrary: undefined, appleSegment: false, movName: false }
+    writingLibrary: undefined, appleSegment: false }
   const { details, bitrate, brand, ...preview } = await fileVideoInfo(new Blob([reference]))
   assert.deepEqual(preview, { container: 'MP4', ...video })
   assert.equal(brand, 'isom')
@@ -38,16 +38,17 @@ test('import preview reads frame rate before or after the video payload', async 
   assert.deepEqual(await fileVideoInfo(new Blob([extended.subarray(0, 10)])), {})
 })
 
-test('only iPhone imports with missing library and conversion clues trigger a warning', () => {
+test('iPhone warns when Apple camera tags are missing even on a QuickTime MOV', () => {
   const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS like Mac OS X)'
-  const exported = { container: 'MP4', fps: 30, appleSegment: true }
+  const tags = new Map([['com.apple.quicktime.model', 'iPhone Air'],
+    ['com.apple.quicktime.apple_maker_note.74', 2], ['other.camera.model', 'sample']])
+  const exported = { container: 'MOV', fps: 120, writingLibrary: 'Apple QuickTime', details: { tags } }
   assert.equal(likelyConvertedSloMo(exported, iphone), true)
-  assert.equal(likelyConvertedSloMo({ ...exported, appleSegment: false, movName: true }, iphone), true)
-  assert.equal(likelyConvertedSloMo({ ...exported, writingLibrary: 'Apple QuickTime' }, iphone), false)
-  assert.equal(likelyConvertedSloMo({ ...exported, fps: 120 }, iphone), false)
-  assert.equal(likelyConvertedSloMo({ ...exported, appleSegment: false, movName: false }, iphone), false)
+  assert.equal(likelyConvertedSloMo({}, iphone), true)
   assert.equal(likelyConvertedSloMo(exported, 'Mozilla/5.0 (Macintosh)'), false)
-  assert.equal(likelyConvertedSloMo({}, iphone), false)
+  tags.set('com.apple.quicktime.camera.lens_model', 'iPhone Air back camera')
+  assert.equal(likelyConvertedSloMo(exported, iphone), false)
+  assert.equal(likelyConvertedSloMo({ container: 'MP4', fps: 30, appleSegment: true, details: { tags } }, iphone), false)
 })
 
 test('video rate comes from the picture track independently of audio timing', () => {

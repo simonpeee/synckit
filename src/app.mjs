@@ -1,5 +1,5 @@
 import { analyze, defaultRegion, fitRegion, maxPlaybackSeconds, durationError } from './analyze.mjs?v=0.40'
-import { fileVideoInfo, likelyConvertedSloMo } from './video-track.mjs?v=0.45'
+import { fileVideoInfo, likelyConvertedSloMo } from './video-track.mjs?v=0.50'
 import { formatVideoDetails } from './metadata.mjs?v=0.49'
 import { correctedDelay, LiveSession, matchSummary, monitor, openCapture, previewCrop, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.29'
 
