@@ -1,10 +1,10 @@
-# SyncKit
+# Syncit
 
 Measure how early or late a home theater's audio reaches your seat. The app runs entirely in the browser. It keeps up to 20 measurement results in local storage. Video and audio stay on the device.
 
 ## Versioning
 
-Update the version beside SyncKit in `index.html` once per requested change. Increment the minor number by one, for example `v0.1` → `v0.2` and `v0.9` → `v0.10`. Only change the major number when explicitly requested.
+Update the version beside Syncit in `index.html` once per requested change. Increment the minor number by one, for example `v0.1` → `v0.2` and `v0.9` → `v0.10`. Only change the major number when explicitly requested.
 
 ## Run locally
 
@@ -25,14 +25,16 @@ For a local test on trusted Wi-Fi, run `python serve.py --bind 0.0.0.0` and open
 ## Measure sync
 
 1. Open the [YouTube test playlist](https://www.youtube.com/playlist?list=PLIxHBGKz85oY) and play a video with repeating flashes and tones through your TV and speakers.
-2. Select the matching tone frequency in SyncKit or choose **Any** if unsure. From your seat, aim at the TV and choose **Video** or **Live**.
+2. Select the matching tone frequency in Syncit or choose **Any** if unsure. From your seat, aim at the TV and choose **Video** or **Live**.
 3. If audio is early, increase audio delay. If it is late, reduce audio delay, bypass sound processing or increase video delay. Measure again to confirm.
 
 ### Detection Area
 
-Tap **Detection Area** on the preview. Tap the flashing part of the image or drag the box over it, adjust width and height, then tap **Apply Detection Area**. Choose **Default** for the central 40% by 30%, or **Full frame** to sample the whole picture.
+Tap **Detection Area** on the preview. Tap the flashing part of the image or drag the purple box over it, adjust width and height, then tap **Apply changes**. Choose **Default** for the central 40% by 30%, or **Full frame** to sample the whole picture.
 
-The selection is saved as a fraction of the full video frame on this device. Before capture, a grid represents the frame. During Live, recording or import analysis, the editor shows a snapshot. Applying an area in Live restarts the delay estimate and keeps the session totals. Recording continues while editing. Opening the editor during file analysis restarts analysis from the beginning on close.
+Select **16:9 Preview** to drag the teal frame independently. Zoom in for more room to pan. **Center** keeps the zoom and recenters the preview. **Follow detection** restores automatic framing. Tap **Apply changes** to save the framing on this device. Preview adjustments leave the detection area and recorded footage unchanged.
+
+The standby, Live and recording viewers use a 16:9 frame. **Detection Area** is available during Live, recording and import analysis. Its editor shows a snapshot of the full source frame and saves the selection on this device. Applying an area in Live restarts the delay estimate and keeps the session totals. Recording continues while editing. Opening the editor during file analysis restarts analysis from the beginning on close.
 
 ### Calibration offset
 
@@ -78,7 +80,7 @@ Tap **Diagnostics** below the graph while measuring. **Video timestamp** shows w
 - **Missed by app** counts gaps in the browser’s presented frame sequence. **Browser drops** counts frames the player reports dropping. These counters restart on **Reset** or when the camera reopens.
 - **Audio clock** shows which Web Audio timing source is active. Reported mic latency is an estimate from the input track. Diagnostics do not change the measured A/V offset.
 
-If the line moves without tone markers, check that the frequency matches the clip or try **Any**. If the browser supplies only silence, SyncKit tries a second microphone reader. If **No mic signal** appears, check microphone permissions and the active input, then tap **Restart microphone**. This retries with the device's default audio processing and keeps the session totals. Confirm precise offsets with Video because browser audio buffering can vary.
+If the line moves without tone markers, check that the frequency matches the clip or try **Any**. If the browser supplies only silence, Syncit tries a second microphone reader. If **No mic signal** appears, check microphone permissions and the active input, then tap **Restart microphone**. This retries with the device's default audio processing and keeps the session totals. Confirm precise offsets with Video because browser audio buffering can vary.
 
 ### Video
 
@@ -86,7 +88,7 @@ Tap **Start recording** and capture at least three flashes. Stop manually or wai
 
 For home theater measurements, use a recording of the actual screen and speakers. Imports are limited to 30 seconds and 120 MB.
 
-If the browser rejects the video during audio decoding, SyncKit automatically extracts the AAC track from supported MOV and MP4 files and retries as M4A. On browsers with WebCodecs, it can also decode AAC packets directly. Both retries run on the device. A missing audio track requires a new recording with microphone access or the original file with sound.
+If the browser rejects the video during audio decoding, Syncit automatically extracts the AAC track from supported MOV and MP4 files and retries as M4A. On browsers with WebCodecs, it can also decode AAC packets directly. Both retries run on the device. A missing audio track requires a new recording with microphone access or the original file with sound.
 
 ## Measurement and testing
 

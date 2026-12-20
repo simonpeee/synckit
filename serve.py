@@ -1,4 +1,4 @@
-"""Local preview server for SyncKit. Only application assets are served."""
+"""Local preview server for Syncit. Only application assets are served."""
 
 import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -72,7 +72,7 @@ if __name__ == '__main__':
             context.load_cert_chain(args.cert, args.key)
             server.socket = context.wrap_socket(server.socket, server_side=True)
         scheme = 'https' if args.cert else 'http'
-        print(f'SyncKit at {scheme}://{args.bind}:{args.port}', flush=True)
+        print(f'Syncit at {scheme}://{args.bind}:{args.port}', flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

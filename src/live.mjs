@@ -33,8 +33,10 @@ export async function openCapture(devices, { live, camera, audio, signal }) {
 
 // Scale the picture uniformly and keep the flash area in view when cropping.
 // These coordinates affect display only. Detection uses the original frame.
-export function previewLayout(videoWidth, videoHeight, viewWidth, viewHeight, region, fill) {
-  const scale = (fill ? Math.max : Math.min)(viewWidth / videoWidth, viewHeight / videoHeight)
+export function previewLayout(videoWidth, videoHeight, viewWidth, viewHeight, region, fill, focus) {
+  const scale = fill
+    ? Math.max(viewWidth / videoWidth, viewHeight / videoHeight) * (focus?.zoom ?? 1)
+    : Math.min(viewWidth / videoWidth, viewHeight / videoHeight)
   const width = videoWidth * scale, height = videoHeight * scale
   function offset(view, image, center) {
     if (image <= view) return (view - image) / 2
@@ -42,9 +44,15 @@ export function previewLayout(videoWidth, videoHeight, viewWidth, viewHeight, re
   }
   return {
     width, height,
-    left: offset(viewWidth, width, region.x + region.width / 2),
-    top: offset(viewHeight, height, region.y + region.height / 2)
+    left: offset(viewWidth, width, focus?.x ?? region.x + region.width / 2),
+    top: offset(viewHeight, height, focus?.y ?? region.y + region.height / 2)
   }
+}
+
+// Invert the same transform for the editor's full-frame snapshot.
+export function previewCrop(videoWidth, videoHeight, region, focus) {
+  const { width, height, left, top } = previewLayout(videoWidth, videoHeight, 16, 9, region, true, focus)
+  return { x: -left / width, y: -top / height, width: 16 / width, height: 9 / height }
 }
 
 const bufferMs = 9500

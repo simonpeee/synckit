@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f7f7fb">
-  <title>SyncKit — A/V sync test</title>
-  <link rel="stylesheet" href="src/style.css?v=0.14">
-  <script type="module" src="src/app.mjs?v=0.14"></script>
+  <title>Syncit</title>
+  <link rel="stylesheet" href="src/style.css?v=0.19">
+  <script type="module" src="src/app.mjs?v=0.19"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -28,7 +28,7 @@
 
   <header>
     <div class="bar">
-      <div class="brand"><svg><use href="#logo"/></svg><span>SyncKit <small class="version">v0.14</small></span></div>
+      <h1 class="brand"><svg><use href="#logo"/></svg><span>Syncit <small class="version">v0.19</small></span></h1>
       <nav aria-label="Tools">
         <button data-open="history"><svg><use href="#clock"/></svg>History</button>
         <button data-open="guide"><svg><use href="#help"/></svg>Guide</button>
@@ -37,7 +37,6 @@
   </header>
 
   <main>
-    <h1>A/V sync test</h1>
     <p class="intro">Measure the delay between your screen and speakers.</p>
     <section aria-label="Capture" id="capture" data-state="idle">
       <div class="settings">
@@ -93,9 +92,9 @@
           <button id="reset">Reset</button>
         </div>
         <div class="traceKey">
-          <span>Video flash <small>%</small></span>
+          <span>Flash <small>%</small></span>
           <small id="graphOffset" hidden></small>
-          <span>Mic <small id="micDb">≤−80 dBFS</small></span>
+          <span>Audio <small id="micDb">≤−80 dBFS</small></span>
         </div>
         <canvas id="signalGraph" role="img" aria-describedby="signals liveMinimumValue graphOffset"
           aria-label="Last four seconds of screen brightness in percent and microphone level in dBFS. The dashed line marks the minimum tone level. Dots mark the start of each flash and tone."></canvas>
@@ -111,15 +110,18 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
         </button>
       </div>
-      <div id="autoStop" role="radiogroup" aria-labelledby="stopLabel">
+      <div class="settingRow" id="autoStop" role="radiogroup" aria-labelledby="stopLabel">
         <span id="stopLabel">Auto stop</span>
         <label><input type="radio" name="limit" value="6" aria-label="6 matches">6</label>
         <label><input type="radio" name="limit" value="10" aria-label="10 matches">10</label>
         <label><input type="radio" name="limit" value="0" checked>Manual</label>
       </div>
-      <button id="editOffset" data-open="calibration" aria-haspopup="dialog">
-        Calibration offset <span id="offsetValue"></span>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      <button class="settingRow" id="editOffset" data-open="calibration" aria-haspopup="dialog">
+        <span>Calibration offset</span>
+        <span class="offsetControl">
+          <span id="offsetValue"></span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        </span>
       </button>
       <div class="actions">
         <button class="primary" id="start" hidden><svg><use href="#record"/></svg>Start recording</button>
@@ -159,7 +161,7 @@
           <option value="-1">Early (−)</option>
         </select>
       </div>
-      <p class="fine">For example, if audio measured 30 ms late, enter 30 and select Late. SyncKit will subtract 30 ms from future readings.</p>
+      <p class="fine">For example, if audio measured 30 ms late, enter 30 and select Late. Syncit will subtract 30 ms from future readings.</p>
       <button type="submit" class="primary">Save offset</button>
       <button type="button" id="clearOffset">Clear offset</button>
     </form>
@@ -208,25 +210,39 @@
 
   <dialog id="areaDialog" aria-labelledby="area-heading">
     <h2 id="area-heading">Detection Area</h2>
-    <p>Tap or drag to position the box over the part of the screen that flashes.</p>
-    <div id="areaSurface" tabindex="0" role="group" aria-label="Position detection area with the arrow keys">
+    <div class="areaModes" role="group" aria-label="Box to move">
+      <button id="moveDetection" aria-pressed="true">Detection</button>
+      <button id="movePreview" aria-pressed="false">16:9 Preview</button>
+    </div>
+    <p class="fine" id="areaHelp"></p>
+    <div id="areaSurface" tabindex="0" role="group" aria-label="Move the selected box with the arrow keys" aria-describedby="areaHelp">
       <canvas id="areaImage" width="640" height="360"></canvas>
+      <div id="previewCrop"></div>
       <div id="selection"></div>
     </div>
-    <div class="areaTools">
-      <button id="defaultArea">Default</button>
-      <button id="fullArea">Full frame</button>
+    <div id="detectionTools">
+      <div class="areaTools">
+        <button id="defaultArea">Default</button>
+        <button id="fullArea">Full frame</button>
+      </div>
+      <label class="dimension">Width <input type="range" id="areaWidth" min="5" max="100"><output for="areaWidth"></output></label>
+      <label class="dimension">Height <input type="range" id="areaHeight" min="5" max="100"><output for="areaHeight"></output></label>
     </div>
-    <label class="dimension">Width <input type="range" id="areaWidth" min="5" max="100"><output for="areaWidth"></output></label>
-    <label class="dimension">Height <input type="range" id="areaHeight" min="5" max="100"><output for="areaHeight"></output></label>
+    <div id="previewTools" hidden>
+      <div class="areaTools">
+        <button id="followArea">Follow detection</button>
+        <button id="centerPreview">Center</button>
+      </div>
+      <label class="dimension">Zoom <input type="range" id="previewZoom" min="100" max="300" value="100"><output for="previewZoom"></output></label>
+    </div>
     <p class="fine" id="areaNote"></p>
-    <button id="applyArea" class="primary">Apply Detection Area</button>
+    <button id="applyArea" class="primary">Apply changes</button>
   </dialog>
 
   <dialog id="guide" aria-labelledby="guide-heading">
     <h2 id="guide-heading">How to test sync</h2>
     <ol>
-      <li><strong>Play a test video on your TV.</strong>Choose a video with repeating flashes and tones from the YouTube playlist. Match the tone frequency in SyncKit or choose Any if you’re unsure.</li>
+      <li><strong>Play a test video on your TV.</strong>Choose a video with repeating flashes and tones from the YouTube playlist. Match the tone frequency in Syncit or choose Any if you’re unsure.</li>
       <li><strong>Measure from your seat.</strong>Use Detection Area to frame the flashing part of the TV. Video lets you record or import from Photos. In Live, the mic line shows all sound and dots mark selected tones. Stop live to save after three matches.</li>
       <li><strong>Adjust and check again.</strong>Follow the suggested change on your receiver or TV, then repeat the test with the same input and sound mode.</li>
     </ol>

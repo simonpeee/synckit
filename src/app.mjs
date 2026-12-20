@@ -1,5 +1,5 @@
 import { analyze, defaultRegion, fitRegion } from './analyze.mjs?v=0.2'
-import { correctedDelay, LiveSession, matchSummary, monitor, openCapture, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.13'
+import { correctedDelay, LiveSession, matchSummary, monitor, openCapture, previewCrop, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.19'
 
 const $ = selector => document.querySelector(selector)
 const preview = $('#preview')
@@ -44,6 +44,13 @@ $('#finishTuning').onclick = () => $('#sensitivityDialog').close()
 
 const region = { ...defaultRegion }
 const areaDialog = $('#areaDialog')
+let previewFocus = null
+try {
+  const saved = JSON.parse(localStorage.getItem('syncit-preview-focus'))
+  if (saved && [saved.x, saved.y, saved.zoom].every(Number.isFinite) &&
+      saved.x >= 0 && saved.x <= 1 && saved.y >= 0 && saved.y <= 1 &&
+      saved.zoom >= 1 && saved.zoom <= 3) previewFocus = saved
+} catch { /* Follow the detection area by default. */ }
 try {
   const saved = JSON.parse(localStorage.getItem('synckit-flash-area'))
   if (saved) Object.assign(region, fitRegion(saved))
@@ -281,14 +288,14 @@ function showSampleBox() {
   $('#editArea').classList.toggle('custom', Object.keys(defaultRegion).some(key => region[key] !== defaultRegion[key]))
   const state = $('#capture').dataset.state
   if (state !== 'live' && state !== 'recording') return
-  const fill = fillPreview && state === 'live'
+  const fill = state === 'live' ? fillPreview : Boolean(previewFocus)
   previewWidth = preview.videoWidth
   previewHeight = preview.videoHeight
   if (!previewWidth || !previewHeight || !viewer.clientWidth || !viewer.clientHeight) return
   // Size the actual video layer to the source aspect. The viewer clips the
   // excess in Fill mode, and the detection box uses the very same rectangle.
   const { width, height, left, top } = previewLayout(
-    previewWidth, previewHeight, viewer.clientWidth, viewer.clientHeight, region, fill
+    previewWidth, previewHeight, viewer.clientWidth, viewer.clientHeight, region, fill, previewFocus
   )
   Object.assign(preview.style, {
     width: width + 'px', height: height + 'px', left: left + 'px', top: top + 'px'
@@ -307,16 +314,52 @@ showSampleBox()
 function setupAreaEditor() {
   const surface = $('#areaSurface')
   const image = $('#areaImage')
+  const zoom = $('#previewZoom')
   const inputs = { width: $('#areaWidth'), height: $('#areaHeight') }
-  let draft, drag, resumeFile
+  let draft, drag, resumeFile, focus, crop, editingPreview
+
+  function selectBox(isPreview) {
+    editingPreview = isPreview
+    surface.classList.toggle('movingPreview', isPreview)
+    $('#moveDetection').setAttribute('aria-pressed', String(!isPreview))
+    $('#movePreview').setAttribute('aria-pressed', String(isPreview))
+    $('#detectionTools').hidden = isPreview
+    $('#previewTools').hidden = !isPreview
+    $('#areaHelp').textContent = isPreview
+      ? 'Drag the teal frame to move the preview. Zoom in for more room to pan.'
+      : 'Drag the purple box over the flash. The teal outline shows the 16:9 preview.'
+  }
+  $('#moveDetection').onclick = () => selectBox(false)
+  $('#movePreview').onclick = () => selectBox(true)
 
   function render(area) {
     draft = fitRegion(area)
+    crop = previewCrop(image.width, image.height, draft, focus)
+    drawRegion($('#previewCrop'), crop, surface.clientWidth, surface.clientHeight)
     drawRegion($('#selection'), draft, surface.clientWidth, surface.clientHeight)
+    zoom.value = Math.round((focus?.zoom ?? 1) * 100)
+    zoom.nextElementSibling.value = zoom.value + '%'
     for (const [key, input] of Object.entries(inputs)) {
       input.value = Math.round(draft[key] * 100)
       input.nextElementSibling.value = input.value + '%'
     }
+  }
+  function setFocus(x, y, scale) {
+    focus = { x, y, zoom: scale }
+    render(draft)
+    // Keep the center inside the image even after dragging past an edge.
+    focus.x = crop.x + crop.width / 2
+    focus.y = crop.y + crop.height / 2
+  }
+  zoom.oninput = () => setFocus(crop.x + crop.width / 2, crop.y + crop.height / 2, zoom.valueAsNumber / 100)
+  $('#centerPreview').onclick = () => setFocus(.5, .5, zoom.valueAsNumber / 100)
+  $('#followArea').onclick = () => {
+    focus = null
+    render(draft)
+  }
+  function moveBox(x, y) {
+    if (editingPreview) setFocus(x + crop.width / 2, y + crop.height / 2, zoom.valueAsNumber / 100)
+    else render({ ...draft, x, y })
   }
   new ResizeObserver(() => { if (areaDialog.open) render(draft) }).observe(surface)
   for (const [key, input] of Object.entries(inputs)) {
@@ -333,21 +376,26 @@ function setupAreaEditor() {
   surface.onpointerdown = event => {
     if (!event.isPrimary || event.button !== 0) return
     const { x, y } = point(event)
-    if (event.target !== $('#selection')) render({ ...draft, x: x - draft.width / 2, y: y - draft.height / 2 })
-    drag = { id: event.pointerId, dx: x - draft.x, dy: y - draft.y }
+    let box = editingPreview ? crop : draft
+    if (event.target !== $(editingPreview ? '#previewCrop' : '#selection')) {
+      moveBox(x - box.width / 2, y - box.height / 2)
+      box = editingPreview ? crop : draft
+    }
+    drag = { id: event.pointerId, dx: x - box.x, dy: y - box.y }
     surface.setPointerCapture(event.pointerId)
   }
   surface.onpointermove = event => {
     if (event.pointerId !== drag?.id) return
     const { x, y } = point(event)
-    render({ ...draft, x: x - drag.dx, y: y - drag.dy })
+    moveBox(x - drag.dx, y - drag.dy)
   }
   surface.onlostpointercapture = () => { drag = null }
   surface.onkeydown = event => {
     const move = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[event.key]
     if (!move) return
     event.preventDefault()
-    render({ ...draft, x: draft.x + move[0] * .01, y: draft.y + move[1] * .01 })
+    const box = editingPreview ? crop : draft
+    moveBox(box.x + move[0] * .01, box.y + move[1] * .01)
   }
   $('#defaultArea').onclick = () => render(defaultRegion)
   $('#fullArea').onclick = () => render({ x: 0, y: 0, width: 1, height: 1 })
@@ -363,17 +411,26 @@ function setupAreaEditor() {
       current.abort()
     }
     $('#areaNote').textContent = resumeFile ? 'Analysis restarts from the beginning when you close this panel.'
-      : current?.monitor ? 'A new area restarts the delay estimate and keeps your counts.'
+      : current?.monitor ? 'Only detection changes restart the estimate. Counts are preserved.'
       : current?.recorder ? 'Recording continues while you adjust the area.'
       : 'Saved for Live and Video. Open this panel during capture or analysis to position the box on a video frame.'
+    focus = previewFocus
+    selectBox(false)
     areaDialog.showModal()
     render(region)
   }
   $('#applyArea').onclick = () => {
+    const changed = Object.keys(region).some(key => region[key] !== draft[key])
+    if (focus !== previewFocus && current?.monitor) {
+      fillPreview = true
+      $('#fitPreview span').textContent = 'Fit frame'
+    }
+    previewFocus = focus
+    try { localStorage.setItem('syncit-preview-focus', JSON.stringify(focus)) } catch {}
     Object.assign(region, draft)
     try { localStorage.setItem('synckit-flash-area', JSON.stringify(region)) } catch {}
     showSampleBox()
-    current?.monitor?.clearWindow()
+    if (changed) current?.monitor?.clearWindow()
     areaDialog.close()
   }
   areaDialog.onclose = () => {
@@ -624,7 +681,7 @@ $('#start').onclick = () => {
 $('#finish').onclick = finish
 $('#goLive').onclick = () => {
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-    return error('Live needs camera and microphone access. Open SyncKit over HTTPS, or select Video to import a recording.')
+    return error('Live needs camera and microphone access. Open Syncit over HTTPS, or select Video to import a recording.')
   }
   if (!preview.requestVideoFrameCallback || !window.AudioContext) {
     return error('Live requires a browser with camera frame timing and Web Audio. Try an updated version of Safari.')

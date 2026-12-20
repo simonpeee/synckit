@@ -64,8 +64,7 @@ main {
   margin: clamp(30px, 5.6vh, 64px) auto 0;
   padding-bottom: calc(24px + env(safe-area-inset-bottom));
 }
-h1 { font-size: clamp(34px, 5vw, 44px); line-height: 1.12; font-weight: 700; letter-spacing: -.048em }
-.intro { font-size: 18px; margin: 10px 0 22px; color: var(--muted); line-height: 1.42 }
+.intro { font-size: 18px; margin-bottom: 22px; color: var(--muted); line-height: 1.42 }
 .settings, .modes, .tone, .liveTop { display: flex; align-items: center }
 .settings, .liveTop { justify-content: space-between }
 .settings { margin-bottom: 14px; gap: 8px }
@@ -114,8 +113,7 @@ h1 { font-size: clamp(34px, 5vw, 44px); line-height: 1.12; font-weight: 700; let
 .traceKey span::before { content: ""; width: 15px; height: 3px; background: currentColor; border-radius: 2px }
 #signalGraph { display: block; width: 100%; height: clamp(144px, 20vh, 190px); margin-bottom: 7px }
 main:has([data-state="live"]) { margin-top: 18px }
-main:has([data-state="live"]) > :is(h1, .intro) { display: none }
-[data-state="live"] .viewer { width: 100%; height: clamp(170px, 29vh, 302px); aspect-ratio: auto }
+main:has([data-state="live"]) > .intro { display: none }
 #liveValue { font-size: 24px; letter-spacing: -.04em; color: var(--purple) }
 #reset { min-height: 44px; padding: 0 3px; color: var(--purple); font-size: 15px }
 #signals, #liveHint { line-height: 1.45; font-size: 14px }
@@ -146,7 +144,8 @@ main:has([data-state="live"]) > :is(h1, .intro) { display: none }
     radial-gradient(ellipse 85% 95% at bottom left, #123da5, transparent),
     radial-gradient(ellipse 85% 95% at bottom right, #000, transparent),
     #432373;
-  aspect-ratio: 1520/720;
+  width: 100%;
+  aspect-ratio: 16 / 9;
   border-radius: 24px;
   color: white;
   box-shadow: 0 6px 16px #2012530c;
@@ -177,9 +176,15 @@ main:has([data-state="live"]) > :is(h1, .intro) { display: none }
 #editArea::before, #fitPreview::before { content: ""; position: absolute; inset: -6px 0 }
 #editArea svg, #fitPreview svg { width: 17px; height: 17px }
 #editArea.custom { background: var(--purple) }
-[data-state="waiting"] #editArea { display: none }
+[data-state="idle"] #editArea, [data-state="waiting"] #editArea { display: none }
 #retryMic, .areaTools button { color: var(--purple); min-height: 44px; font-size: 15px }
 #micDb { font-variant-numeric: tabular-nums }
+.areaModes { display: flex; padding: 4px; border-radius: 14px; background: #eaeaf2 }
+.areaModes button { flex: 1; min-height: 40px; border-radius: 11px; gap: 6px; font-size: 14px }
+.areaModes button[aria-pressed="true"] { background: white; box-shadow: 0 1px 4px #1919281a }
+.areaModes button::before { content: ""; width: 11px; height: 8px; border: 2px solid var(--purple); border-radius: 3px }
+#movePreview::before { border-color: #008279; width: 15px }
+#previewZoom { accent-color: #008279 }
 #areaSurface {
   position: relative; margin: 14px auto 0; width: fit-content; max-width: 100%;
   border-radius: 9px; overflow: hidden; touch-action: none; cursor: crosshair;
@@ -187,8 +192,14 @@ main:has([data-state="live"]) > :is(h1, .intro) { display: none }
   background-size: 10% 10%; user-select: none; -webkit-user-select: none;
 }
 #areaImage { display: block; width: auto; max-width: 100%; max-height: 37vh; max-height: 37svh; pointer-events: none }
+#previewCrop {
+  position: absolute; pointer-events: none; border: 2px solid #40ffdd;
+  box-shadow: 0 0 0 1px #003331, inset 0 0 0 1px #003331, 0 0 0 1000px #06061e80;
+}
+.movingPreview #previewCrop { pointer-events: auto; cursor: move; z-index: 1; background: #40ffdd16 }
+.movingPreview #selection { pointer-events: none }
 #selection {
-  background: #6a1fe422; box-shadow: 0 0 0 1px var(--purple), 0 0 0 1000px #100b2666, inset 0 0 0 1px var(--purple);
+  background: #6a1fe43d; box-shadow: 0 0 0 1px var(--purple), inset 0 0 0 2px var(--purple);
   cursor: move; pointer-events: auto;
 }
 .areaTools, .dimension { display: flex; align-items: center; justify-content: space-between }
@@ -246,23 +257,25 @@ time { right: var(--inset); font: 500 14px ui-monospace, "SFMono-Regular", Conso
 @keyframes spin { to { transform: rotate(1turn) } }
 progress { width: 50%; accent-color: var(--purple); height: 8px }
 #scan { position: absolute; left: 50%; top: 50%; width: 2px; height: 2px; opacity: .01; pointer-events: none }
-#autoStop {
-  display: flex; align-items: center; gap: 4px; margin-top: 14px; padding: 4px;
+.settingRow {
+  display: flex; align-items: center; gap: 4px; width: 100%; margin-top: 14px; padding: 4px 4px 4px 14px;
   font-size: 15px; font-weight: 600; background: #eaeaf2; border-radius: 14px;
+  font-variant-numeric: tabular-nums;
 }
-#stopLabel { margin: 0 auto 0 10px }
-#autoStop label {
-  position: relative; display: grid; place-items: center; min-width: 48px; height: 40px;
-  padding: 0 10px; border-radius: 11px; color: var(--muted);
+.settingRow > span:first-child { margin-right: auto }
+#autoStop:not([hidden]) + #editOffset { margin-top: 8px }
+#autoStop label, .offsetControl {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  min-width: 44px; height: 40px; padding: 0 8px; border-radius: 11px; color: var(--muted);
 }
+#autoStop label:last-child, .offsetControl { min-width: 88px }
+.offsetControl { gap: 4px }
+.offsetControl svg { width: 15px; height: 15px }
 #autoStop input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer }
-#autoStop label:has(:checked) { color: var(--purple); background: white; box-shadow: 0 1px 4px #1919281a }
+#autoStop label:has(:checked), .offsetControl { color: var(--purple); background: white; box-shadow: 0 1px 4px #1919281a }
 #autoStop label:has(:focus-visible) { outline: 2px solid var(--purple) }
 .actions { gap: 14px; margin-top: 20px }
-#editOffset { width: 100%; min-height: 44px; margin-top: 4px; padding: 0 10px; font-size: 14px }
-#editOffset span { margin-left: auto; color: var(--purple) }
-#editOffset svg { width: 16px; color: var(--muted) }
-#editOffset:not([hidden]) + .actions { margin-top: 6px }
+#editOffset:not([hidden]) + .actions { margin-top: 14px }
 #offsetForm label { font-size: 14px; font-weight: 600 }
 .offsetInputs { display: flex; gap: 10px; margin: 8px 0 14px }
 .offsetInputs > * { min-width: 0; flex: 1; font: inherit; font-size: 16px; padding: 12px;
@@ -350,7 +363,7 @@ dialog .primary, dialog .secondary { margin-top: 22px; height: 52px }
   nav button { font-size: 14px; gap: 5px }
   nav svg { width: 18px; height: 18px }
   main { width: calc(100% - 40px); margin-top: 32px }
-  .intro { font-size: 16px; margin: 8px 0 21px; text-wrap: pretty }
+  .intro { font-size: 16px; margin-bottom: 21px; text-wrap: pretty }
   .modes button { width: min(85px, 21vw); font-size: 14px; gap: 5px }
   .tone select { padding: 0 29px 0 13px }
   .tone svg:first-child { display: none }
@@ -358,12 +371,11 @@ dialog .primary, dialog .secondary { margin-top: 22px; height: 52px }
   #liveValue { font-size: 21px }
   main:has([data-state="live"]) { margin-top: 12px }
   [data-state="live"] .settings { margin-bottom: 10px }
-  [data-state="live"] .viewer { height: auto; aspect-ratio: 16 / 9; min-height: min(25svh, 250px) }
   [data-state="live"] .actions { margin-top: 12px }
   #livePanel { margin-top: 10px; padding: 4px 13px 12px }
   .traceKey { font-size: 13px; padding-top: 11px; margin-top: 1px }
   #signalGraph { height: clamp(130px, 19svh, 175px) }
-  .viewer { --inset: 11px; aspect-ratio: 1.45; border-radius: 20px }
+  .viewer { --inset: 11px; border-radius: 20px }
   [data-state="recording"] .meter { left: 12px; transform: none; bottom: var(--inset); max-width: calc(100% - 140px) }
   #editArea, #fitPreview { font-size: 12px; min-height: 32px; padding: 0 10px }
   .status, time { font-size: 12px; height: 25px; padding: 0 10px }
@@ -424,10 +436,8 @@ dialog .primary, dialog .secondary { margin-top: 22px; height: 52px }
   [data-state="live"] .tone svg:first-child { display: none }
   [data-state="live"] .viewer {
     grid-area: 2 / 1;
-    aspect-ratio: 16 / 9;
-    height: auto;
-    min-height: 0;
-    max-height: calc(100svh - 134px - env(safe-area-inset-bottom));
+    justify-self: center;
+    max-width: max(300px, (100svh - 134px - env(safe-area-inset-bottom)) * 16 / 9);
     --inset: 10px;
     border-radius: 17px;
   }

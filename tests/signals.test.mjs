@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { detectTones, toneMeter } from '../src/detector.mjs'
-import { FrameTiming, LiveSession, micLevel, monitor, openCapture, playbackCounts, previewLayout, signalGraph, toneDb, trackSettings } from '../src/live.mjs'
+import { FrameTiming, LiveSession, micLevel, monitor, openCapture, playbackCounts, previewCrop, previewLayout, signalGraph, toneDb, trackSettings } from '../src/live.mjs'
 import { fitRegion, defaultRegion, lightSampler } from '../src/analyze.mjs'
 
 test('Live and summary plots shift the mic trace and marker together while keeping the flash fixed', t => {
@@ -121,6 +121,29 @@ test('Live never retries camera access after cancellation or a permission denial
     }), { name })
     assert.equal(attempts, 1)
   }
+})
+
+test('the 16:9 editor overlay maps to the filled viewer across orientations and zoom levels', () => {
+  for (const [width, height] of [[720, 1280], [1920, 1080], [2560, 1080], [640, 480]]) {
+    for (const focus of [null, { x: 1, y: 0, zoom: 1 }, { x: .2, y: .9, zoom: 3 }]) {
+      const crop = previewCrop(width, height, defaultRegion, focus)
+      const view = previewLayout(width, height, 320, 180, defaultRegion, true, focus)
+      assert.ok(Math.abs(crop.width * width / (crop.height * height) - 16 / 9) < 1e-8)
+      assert.ok(crop.x >= 0 && crop.y >= 0 && crop.x + crop.width <= 1 && crop.y + crop.height <= 1)
+      assert.ok(Math.abs(view.left + crop.x * view.width) < 1e-8)
+      assert.ok(Math.abs(view.top + crop.y * view.height) < 1e-8)
+      assert.ok(Math.abs(view.width * crop.width - 320) < 1e-8)
+      assert.ok(Math.abs(view.height * crop.height - 180) < 1e-8)
+    }
+  }
+})
+
+test('manual preview framing is independent of detection and ignored in Fit mode', () => {
+  const focus = { x: .75, y: .25, zoom: 2 }
+  const other = { ...defaultRegion, x: 0, y: .7 }
+  assert.deepEqual(previewCrop(1920, 1080, other, focus), previewCrop(1920, 1080, defaultRegion, focus))
+  assert.deepEqual(previewLayout(720, 1280, 320, 180, other, false, focus),
+    previewLayout(720, 1280, 320, 180, defaultRegion, false))
 })
 
 test('live preview fills the available width for portrait input without stretching', () => {
