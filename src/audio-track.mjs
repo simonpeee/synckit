@@ -1,4 +1,4 @@
-import { mp4Reader } from './timing.mjs?v=0.61'
+import { mp4Reader } from './timing.mjs?v=0.85'
 
 const text = value => new TextEncoder().encode(value)
 

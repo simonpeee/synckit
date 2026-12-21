@@ -1,5 +1,5 @@
-import { mp4Reader } from './timing.mjs?v=0.61'
-import { readChunks } from './audio-track.mjs?v=0.61'
+import { mp4Reader } from './timing.mjs?v=0.85'
+import { readChunks } from './audio-track.mjs?v=0.85'
 import { readMetadata } from './metadata.mjs?v=0.59'
 
 const codecs = {

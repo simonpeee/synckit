@@ -1,5 +1,5 @@
-import { lightSampler } from './analyze.mjs?v=0.80'
-import { penSampler } from './pen.mjs?v=0.83'
+import { lightSampler } from './analyze.mjs?v=0.85'
+import { penSampler } from './pen.mjs?v=0.85'
 import { detectFlashes, matchPulses, median, toneMeter, toneOnsets, updateSnapshot } from './detector.mjs?v=0.59'
 
 const defaultFps = 60

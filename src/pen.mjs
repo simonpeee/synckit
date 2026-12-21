@@ -1,6 +1,6 @@
 import { median } from './detector.mjs?v=0.59'
-import { decodeFrames, videoTrack } from './video-track.mjs?v=0.80'
-import { decodeAudio } from './analyze.mjs?v=0.80'
+import { decodeFrames, videoTrack } from './video-track.mjs?v=0.85'
+import { decodeAudio } from './analyze.mjs?v=0.85'
 
 // Track the lowest wide, light, neutral-coloured edge in the upright picture.
 // Use the middle of the picture unless the user drew a tighter box.

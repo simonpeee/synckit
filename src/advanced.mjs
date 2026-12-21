@@ -1,7 +1,7 @@
-import { clipPosition, decodeAudio, durationError, fitRegion, frameStamp, maxPlaybackSeconds, videoSizeError } from './analyze.mjs?v=0.80'
-import { fileVideoInfo, likelyConvertedSloMo } from './video-track.mjs?v=0.80'
-import { calibratePen } from './pen.mjs?v=0.83'
-import { showPenReport } from './pen-report.mjs?v=0.83'
+import { clipPosition, decodeAudio, durationError, fitRegion, frameStamp, maxPlaybackSeconds, videoSizeError } from './analyze.mjs?v=0.85'
+import { fileVideoInfo, likelyConvertedSloMo } from './video-track.mjs?v=0.85'
+import { calibratePen } from './pen.mjs?v=0.85'
+import { showPenReport } from './pen-report.mjs?v=0.85'
 
 const clamp = (value, low, high) => Math.max(low, Math.min(value, high))
 

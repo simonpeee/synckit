@@ -208,13 +208,13 @@ main:has([data-state="live"]) > .intro { display: none }
   object-fit: cover;
 }
 #preview { visibility: hidden; inset: 0 auto auto 0; object-fit: contain }
-#capture:is([data-state="live"],[data-state="recording"]) .viewer { background: #151427 }
+#capture[data-state="live"] .viewer { background: #151427 }
 #sampleBox, #selection {
   position: absolute; pointer-events: none; border: 2px solid #fff;
   border-radius: 4px; box-shadow: 0 0 0 1px #27194d99, inset 0 0 0 1px #27194d99;
 }
 #sampleBox { display: none }
-#capture:is([data-state="live"],[data-state="recording"]) #sampleBox { display: block }
+#capture[data-state="live"] #sampleBox { display: block }
 #editArea, #fitPreview {
   position: absolute; bottom: var(--inset); gap: 6px;
   padding: 0 12px; min-height: 36px; border-radius: 20px; font-size: 13px;
@@ -329,7 +329,7 @@ main:has([data-state="live"]) > .intro { display: none }
   .importing #clipInfo { grid-area: info }
   .importing #areaNote { grid-area: note }
 }
-#capture:is([data-state="waiting"],[data-state="recording"],[data-state="live"]) #preview { visibility: visible; background: #151427 }
+#capture:is([data-state="waiting"],[data-state="live"]) #preview { visibility: visible; background: #151427 }
 .status, time, #frameSummary {
   position: absolute;
   top: var(--inset);
@@ -371,15 +371,7 @@ main:has([data-state="live"]) > .intro { display: none }
   .indicators svg { width: 13px; height: 13px }
 }
 .status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #c2bbdd }
-[data-state="recording"] .status::before { background: #ff4b63; box-shadow: 0 0 7px #ff4455aa }
 time { right: var(--inset); font: 500 14px ui-monospace, "SFMono-Regular", Consolas, monospace; letter-spacing: .04em }
-.meter {
-  position: absolute; bottom: 4%; left: 50%; transform: translateX(-50%);
-  height: 34px; display: none; align-items: center; gap: 3px;
-  padding: 0 15px; border-radius: 20px; background: #121022aa;
-}
-[data-state="recording"] .meter.live { display: flex }
-.meter i { background: #fff; width: 3px; border-radius: 3px }
 #busy { display: grid; align-content: center; justify-items: center; gap: 18px; background: #171432eb }
 .spinner { width: 34px; height: 34px; border-radius: 50%; border: 3px solid #ffffff50; border-top-color: white; animation: spin 1s linear infinite }
 @keyframes spin { to { transform: rotate(1turn) } }
@@ -423,11 +415,9 @@ progress { width: 50%; accent-color: var(--purple); height: 8px }
 .primary svg { width: 23px; height: 23px }
 .secondary, #reference { background: var(--surface); border: 1px solid var(--border); box-shadow: 0 2px 4px #11133305 }
 .actions .secondary { width: 39%; flex-shrink: 0 }
-#finish { background: #d7334a }
 [data-state="waiting"] #cancel, [data-state="analyzing"] #cancel { width: 100% }
-#notice, #hint { padding: 15px; line-height: 1.5; font-size: 15px; margin-top: 15px; background: #eeecff; border-radius: 14px }
+#notice { padding: 15px; line-height: 1.5; font-size: 15px; margin-top: 15px; background: #eeecff; border-radius: 14px }
 #notice { background: #feebea; color: #893032 }
-#native { text-decoration: underline; min-height: 44px }
 #reference {
   margin-top: 24px; padding: 20px 22px; border-radius: 20px; gap: 12px;
 }
@@ -517,7 +507,7 @@ dialog .primary, dialog .secondary { margin-top: 22px; height: 52px }
 [data-theme="dark"] #autoStop label:has(:checked),
 [data-theme="dark"] .offsetControl { background: #41405a }
 [data-theme="dark"] :is(dialog p, ol, .stats dt, footer) { color: var(--muted) }
-[data-theme="dark"] :is(#hint, .reading, .stats, .tile) { background: #302744 }
+[data-theme="dark"] :is(.reading, .stats, .tile) { background: #302744 }
 [data-theme="dark"] .round { background: var(--track); color: inherit }
 [data-theme="dark"] #notice { background: #492530; color: #ffbdc3 }
 [data-theme="dark"] #matchList small { background: #492f19; color: var(--threshold) }
@@ -553,7 +543,6 @@ dialog .primary, dialog .secondary { margin-top: 22px; height: 52px }
   .traceKey { font-size: 13px; padding-top: 11px; margin-top: 1px }
   #signalGraph { height: clamp(130px, 19svh, 175px) }
   .viewer { --inset: 11px; border-radius: 20px }
-  [data-state="recording"] .meter { left: 12px; transform: none; bottom: var(--inset); max-width: calc(100% - 140px) }
   #editArea, #fitPreview { font-size: 12px; min-height: 32px; padding: 0 10px }
   .status, time { font-size: 12px; height: 25px; padding: 0 10px }
   #frameSummary { top: calc(var(--inset) + 30px) }

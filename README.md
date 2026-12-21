@@ -41,7 +41,7 @@ Tap **Detection Area** and drag the purple box over the flash inside the teal pr
 
 Select **16:9 Preview** to drag the teal frame. Zoom in for more room to pan. The purple box moves or shrinks as needed to stay inside the preview. **Center** keeps the zoom and recenters the preview. **Follow detection** frames the current detection area. Preview adjustments leave recorded footage unchanged.
 
-The standby, Live and recording viewers use a 16:9 frame. During Live and recording, **Detection Area** shows a snapshot of the full source frame. Applying an area in Live restarts the delay estimate and keeps the session totals. Recording continues while editing.
+The standby and Live viewers use a 16:9 frame. During Live, **Detection Area** shows a snapshot of the full source frame. Applying an area restarts the delay estimate and keeps the session totals.
 
 ### Calibration offset
 
@@ -89,7 +89,7 @@ The graph shows pen depth and microphone level. Adjust **Min level** above room 
 
 Tap **Diagnostics** below the graph while measuring. **Video timestamp** shows whether Live uses camera capture time, preview submission time or callback time. **Unavailable** means the browser supplied insufficient data.
 
-- Live and in-app recording request the camera’s maximum advertised frame rate after opening it. If the browser rejects that rate, Syncit tries a flexible request or keeps the working stream. The supported width, height and FPS ranges are independent. Their maxima may require different camera modes.
+- Live requests the camera’s maximum advertised frame rate after opening it. If the browser rejects that rate, Syncit tries a flexible request or keeps the working stream. The supported width, height and FPS ranges are independent. Their maxima may require different camera modes.
 - **Requested FPS** is the target. **Configured FPS** is the rate reported by the camera track. **Measured FPS** counts the frames Syncit samples, which can be fewer if preview delivery is slower. **Frame jitter** is the standard deviation of frame intervals. Both measurements use the last two seconds, as does the average **Capture to preview** delay.
 - **Missed by app** counts gaps in the browser’s presented frame sequence. **Browser drops** counts frames the player reports dropping. These counters restart on **Reset** or when the camera reopens.
 - **Audio clock** shows which Web Audio timing source is active. Reported mic latency is an estimate from the input track. Diagnostics do not change the measured A/V offset.
@@ -98,9 +98,9 @@ If the line moves without tone markers, check that the frequency matches the cli
 
 ### Video
 
-Tap **Start recording** and capture at least three flashes. Stop manually or wait 15 seconds. Keep the page visible during analysis. The frequency selection also applies to **Import video**.
+Choose the tone frequency, then tap **Import video** and select a clip with at least three flashes. Keep the page visible during analysis.
 
-After recording or importing, **Detection Area** opens before analysis. Each new import starts with the entire frame selected. Below the scrubber, Syncit shows the container, codec, encoded width × height and average playback frame rate when available. The container comes from the file metadata when recognized, so it may differ from the filename extension. To narrow detection, reduce the width and height and drag the purple box over a flash. **Full frame** restores the selection. Reopening the editor during analysis keeps your adjustments for that clip. Closing the preview without starting analysis discards the pending clip.
+After import, **Analysis settings** opens before analysis. Each new import starts with the entire frame selected. Below the scrubber, Syncit shows the container, codec, encoded width × height and average playback frame rate when available. The container comes from the file metadata when recognized, so it may differ from the filename extension. To narrow detection, reduce the width and height and drag the purple box over a flash. **Full frame** restores the selection. Reopening the editor during analysis keeps your adjustments for that clip. Closing the preview without starting analysis discards the pending clip.
 
 For home theater measurements, use a recording of the actual screen and speakers. Imports are limited to four minutes of playback and 200 MB.
 
@@ -135,9 +135,9 @@ Syncit reads frame timing automatically. A converted file can lose the original 
 
 Open **Video details** to inspect the file, video and audio tracks, and supported QuickTime metadata. Average video bitrate excludes audio and container overhead. Location and identifiers are collapsed by default. Metadata stays on this device.
 
-For high frame rates Syncit decodes supported H.264 and HEVC tracks directly. When direct decoding is unavailable, it slows playback for sampling and keeps the original timestamps. This can take up to eight times the clip duration. The Video calibration offset applies to both recordings and imports independently of Live.
+For high frame rates Syncit decodes supported H.264 and HEVC tracks directly. When direct decoding is unavailable, it slows playback for sampling and keeps the original timestamps. This can take up to eight times the clip duration. The Video calibration offset applies to imported videos independently of Live.
 
-If the browser rejects the video during audio decoding, Syncit automatically extracts the AAC track from supported MOV and MP4 files and retries as M4A. On browsers with WebCodecs, it can also decode AAC packets directly. Both retries run on the device. A missing audio track requires a new recording with microphone access or the original file with sound.
+For supported MOV and MP4 files with an initial AAC priming edit, Syncit checks decoded packet counts or the audio-only M4A sample length to avoid trimming the start twice. Other files use native audio decoding, with M4A and AAC packet fallbacks where available. **Test Result** lists the video and audio decoding paths so you can compare devices. All decoding runs on the device.
 
 ## Measurement and testing
 

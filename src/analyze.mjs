@@ -1,7 +1,7 @@
 import { detectTones, measure, median } from './detector.mjs?v=0.59'
-import { audioStart } from './timing.mjs?v=0.61'
-import { extractAudio, decodePackets } from './audio-track.mjs?v=0.61'
-import { videoTrack, decodeFrames, presentationTimes } from './video-track.mjs?v=0.80'
+import { audioStart } from './timing.mjs?v=0.85'
+import { extractAudio, decodePackets } from './audio-track.mjs?v=0.85'
+import { videoTrack, decodeFrames, presentationTimes } from './video-track.mjs?v=0.85'
 
 // A 30-second recording can have an eight-times-longer presentation timeline.
 export const maxPlaybackSeconds = 240
@@ -12,29 +12,75 @@ export function videoSizeError(size) {
 
 export const durationError = 'Trim the video to four minutes of playback or less.'
 
+// MOV decoders can remove AAC priming before applying the movie edit. Decode
+// the unedited packets and verify the length before shifting any samples.
+async function editedAudio(track, context, signal) {
+  const { sampleRate, trimMs, editDurationMs } = track
+  const count = track.samples.length * 1024
+  const first = Math.round(trimMs * sampleRate / 1000)
+  const length = Math.round(editDurationMs * sampleRate / 1000)
+  const padding = count - first - length
+  // Only handle leading priming with less than one packet of trailing padding.
+  if (first <= 0 || first > 4096 || padding < 0 || padding >= 1024) return
+  if (globalThis.AudioDecoder && track.config) {
+    try {
+      const pcm = await decodePackets(track, signal)
+      if (pcm.length === count) return {
+        samples: pcm.subarray(first, first + length), rate: sampleRate, decoder: 'AAC packets'
+      }
+    } catch (error) {
+      if (signal?.aborted) throw error
+    }
+  }
+  const audio = await context.decodeAudioData(track.bytes.slice(0))
+  const pcm = audio.getChannelData(0)
+  const rate = audio.sampleRate
+  const scaled = n => Math.round(n * rate / sampleRate)
+  let skip
+  if (pcm.length === scaled(count)) skip = scaled(first)
+  else if (pcm.length === scaled(count - first) || pcm.length === scaled(length)) skip = 0
+  else return
+  return { samples: pcm.subarray(skip, skip + scaled(length)), rate, decoder: 'M4A verified' }
+}
+
 export async function decodeAudio(file, signal, buffer) {
   const bytes = buffer ?? await file.arrayBuffer()
   if (signal?.aborted) throw signal.reason
-  const { offsetMs, trackMs, missing, sampleRate } = audioStart(bytes)
+  const { offsetMs, trackMs, missing, sampleRate, mediaStartMs } = audioStart(bytes)
   if (missing) throw Error('This video has no audio track. Enable the microphone and record again, or import the original video with sound.')
-  let context, audio, samples, rate, fallbackTrack
+  let context, audio, samples, rate, fallbackTrack, extracted
+  let decoder = 'Native'
   let start = Number.isFinite(offsetMs) ? offsetMs : 0
   try {
     context = new OfflineAudioContext(1, 1, 48000)
+    if (mediaStartMs > 0) {
+      try {
+        extracted = extractAudio(bytes)
+        const verified = extracted && await editedAudio(extracted, context, signal)
+        if (signal?.aborted) throw signal.reason
+        if (verified) return { ...verified, start, sampleRate: extracted.sampleRate }
+      } catch (error) {
+        if (signal?.aborted) throw error
+        // Unsupported packet layouts can still work in the native MOV reader.
+      }
+    }
     audio = await context.decodeAudioData(bytes)
     // Some decoders have already rendered the initial empty MP4 edit as silence.
     if (trackMs && audio.duration * 1000 > trackMs + start / 2) start = 0
   } catch (original) {
     if (signal?.aborted) throw signal.reason
+    if (signal?.aborted) throw signal.reason
     try {
       // decodeAudioData can detach the input even if decoding failed.
-      const track = extractAudio(bytes.byteLength ? bytes : await file.arrayBuffer())
+      const track = bytes.byteLength && extracted ? extracted : extractAudio(bytes.byteLength ? bytes : await file.arrayBuffer())
       if (!track) throw original
       try {
         audio = await context.decodeAudioData(track.bytes)
+        decoder = 'M4A'
       } catch (error) {
         if (!globalThis.AudioDecoder || signal?.aborted) throw error
         samples = await decodePackets(track, signal)
+        decoder = 'AAC fallback'
         rate = track.sampleRate
       }
       fallbackTrack = track
@@ -54,11 +100,11 @@ export async function decodeAudio(file, signal, buffer) {
     const end = Math.round((trimMs + editDurationMs) * rate / 1000)
     samples = samples.subarray(first, end)
   }
-  return { samples, rate, start, sampleRate: sampleRate ?? rate }
+  return { samples, rate, start, sampleRate: sampleRate ?? rate, decoder }
 }
 
 export async function decodeTones(file, signal, frequency = 1000, sensitivity, minimumDb, buffer, slowdown = 1, plot) {
-  const { samples, rate, start, sampleRate } = await decodeAudio(file, signal, buffer)
+  const { samples, rate, start, sampleRate, decoder } = await decodeAudio(file, signal, buffer)
   if (plot) {
     // Keep RMS levels in real time, independent of the pitch filter.
     const size = Math.round(rate * .005)
@@ -69,7 +115,7 @@ export async function decodeTones(file, signal, frequency = 1000, sensitivity, m
       levels[i] = Math.sqrt(energy / size)
     }
     Object.assign(plot, { origin: start / slowdown, stepMs: size * 1000 / rate / slowdown,
-      levels, frequency, minimumDb, sampleRate })
+      levels, frequency, minimumDb, sampleRate, decoder })
   }
   return clipTones(samples, rate, frequency, sensitivity, minimumDb, slowdown).map(ms => ms + start)
 }
@@ -241,6 +287,8 @@ export async function analyze(file, video, signal, onProgress, frequency = 1000,
     plot.endMs = (Number.isFinite(video.duration) ? video.duration : track?.duration) * 1000
     const result = measureVideo(frames, tones, sensitivity.flash, slowdown, plot)
     result.sampledTimecode = !decoded && !plot.frameTimes
+    result.audioDecoder = plot.decoder
+    result.videoDecoder = decoded ? 'Direct' : 'Playback'
     if (fps) return { ...result, fps, estimated: false }
     const intervals = frames.slice(1).map((frame, i) => frame.timeMs - frames[i].timeMs)
     return { ...result, fps: 1000 / median(intervals.filter(ms => ms > 0)), estimated: true }

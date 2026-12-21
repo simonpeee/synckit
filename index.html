@@ -18,8 +18,8 @@
     applyAppearance()
     systemDark.addEventListener('change', applyAppearance)
   </script>
-  <link rel="stylesheet" href="src/style.css?v=0.82">
-  <script type="module" src="src/app.mjs?v=0.83"></script>
+  <link rel="stylesheet" href="src/style.css?v=0.84">
+  <script type="module" src="src/app.mjs?v=0.85"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -28,7 +28,6 @@
     </symbol>
     <symbol id="clock" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2"/></symbol>
     <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.4"/><path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12.4 12 14m0 3h.01"/></symbol>
-    <symbol id="record" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="5.7" stroke="none" fill="currentColor"/></symbol>
     <symbol id="stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></symbol>
     <symbol id="upload" viewBox="0 0 24 24"><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4M12 15V3m-5 5 5-5 5 5"/></symbol>
     <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
@@ -41,7 +40,7 @@
 
   <header>
     <div class="bar">
-      <h1 class="brand"><svg><use href="#logo"/></svg><span>Syncit <small class="version">v0.83</small></span></h1>
+      <h1 class="brand"><svg><use href="#logo"/></svg><span>Syncit <small class="version">v0.85</small></span></h1>
       <nav aria-label="Tools">
         <label class="appearance" title="Appearance">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 0 0 18Z"/></svg>
@@ -93,7 +92,6 @@
           <span id="flashIndicator"><svg viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></svg>Flash</span>
           <span id="toneIndicator"><svg><use href="#wave"/></svg>Tone</span>
         </div>
-        <div class="meter" aria-hidden="true"></div>
         <div id="busy" hidden>
           <span class="spinner"></span>
           <strong id="activity"></strong>
@@ -148,19 +146,15 @@
       </button>
       <p id="importWarning" hidden><strong>Importing iPhone Slo-mo?</strong> Tap Import video, then <strong>Choose File</strong> to select the original. Importing from Photos will convert it to 30 fps.</p>
       <div class="actions">
-        <button class="primary" id="start" hidden><svg><use href="#record"/></svg>Start recording</button>
         <button class="primary" id="goLive"><svg><use href="#radio"/></svg>Start live</button>
         <button class="primary" id="stopLive" hidden><svg><use href="#stop"/></svg>Stop live</button>
-        <button class="secondary" id="import" aria-describedby="importWarning" hidden><svg><use href="#upload"/></svg>Import video</button>
-        <button id="finish" class="primary" hidden><svg><use href="#stop"/></svg>Stop &amp; analyze</button>
+        <button class="primary" id="import" aria-describedby="importWarning" hidden><svg><use href="#upload"/></svg>Import video</button>
         <button id="cancel" class="secondary" hidden>Cancel</button>
       </div>
       <input type="file" id="file" accept="video/*,video/quicktime,.mov,.mp4,.m4v" hidden>
-      <input type="file" id="camera" accept="video/*" capture="environment" hidden>
       <div id="notice" role="alert" hidden>
-        <p></p><button id="native" hidden>Use device camera</button>
+        <p></p>
       </div>
-      <p id="hint" hidden>Keep the TV centered for at least three flashes. Recording stops after 15 seconds.</p>
     </section>
 
     <section id="reference" aria-label="Test playlist">
@@ -321,7 +315,7 @@
         <li><strong>Calibrate Live first.</strong>Choose 6 or 10 matches under Auto stop, then Calibration offset → Start pen calibration. Film a white pen from the side against a dark table. Tap straight down once a second inside the box and pause briefly on contact. Review the estimate before applying it to Live.</li>
         <li><strong>Alternatively, use a clapperboard.</strong>Clear the Live offset, choose Any and start a normal Live test. Snap the clapperboard shut in the detection area until capture stops. Enter the Average under Calibration offset, choosing Late for a positive value or Early for a negative value.</li>
         <li><strong>Play a test video on your TV.</strong>Choose a video with repeating flashes and tones from the YouTube playlist. Match the tone frequency in Syncit or choose Any if you’re unsure.</li>
-        <li><strong>Measure from your seat.</strong>In Live, use Detection Area to frame the flash and stop after at least three matches. In Video, record or import a clip, scrub to a flash and fit the purple box over it.</li>
+        <li><strong>Measure from your seat.</strong>In Live, use Detection Area to frame the flash and stop after at least three matches. In Video, import a clip, scrub to a flash and fit the purple box over it.</li>
         <li><strong>Import the original video.</strong>For iPhone Slo-mo, use Choose File. Syncit reads frame timing automatically. A converted 30 fps export may have lost the original timing.</li>
         <li class="advancedGuide"><strong>Inspect a clip in Advanced import.</strong>Drag across either track to scrub. Use ← and → to step by frame or hold Alt with either arrow to step by one second. Press Space to play or pause and + or − to zoom. Drag on the video to select the flash detection zone, then choose Analyse. Matching numbers on the tracks identify each flash and tone. Select Results for the full report.</li>
         <li><strong>Adjust and check again.</strong>Follow the suggested change on your receiver or TV, then repeat the test with the same input and sound mode. Aim for 0 ms. If you can’t get an exact match, choose the setting that leaves audio slightly late rather than early.</li>

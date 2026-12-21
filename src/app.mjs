@@ -1,9 +1,9 @@
-import { analyze, defaultRegion, fitRegion, maxPlaybackSeconds, durationError, videoSizeError } from './analyze.mjs?v=0.80'
-import { fileVideoInfo, likelyConvertedSloMo } from './video-track.mjs?v=0.80'
+import { analyze, defaultRegion, fitRegion, maxPlaybackSeconds, durationError, videoSizeError } from './analyze.mjs?v=0.85'
+import { fileVideoInfo, likelyConvertedSloMo } from './video-track.mjs?v=0.85'
 import { formatVideoDetails } from './metadata.mjs?v=0.59'
-import { configureCapture, correctedDelay, LiveSession, matchSummary, monitor, openCapture, previewCrop, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.83'
-import { LivePenSession, tapSummary } from './pen.mjs?v=0.83'
-import { showPenReport } from './pen-report.mjs?v=0.83'
+import { configureCapture, correctedDelay, LiveSession, matchSummary, monitor, openCapture, previewCrop, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.85'
+import { LivePenSession, tapSummary } from './pen.mjs?v=0.85'
+import { showPenReport } from './pen-report.mjs?v=0.85'
 
 const $ = selector => document.querySelector(selector)
 const isIPhone = /\biPhone\b/i.test(navigator.userAgent)
@@ -172,7 +172,7 @@ function completeReport(matches, options, workspace) {
   show()
 }
 
-function showReport(matches, { fps, estimated, slowdown = 1, live = false, sampledTimecode }, summary, tone) {
+function showReport(matches, { fps, estimated, slowdown = 1, live = false, sampledTimecode, audioDecoder, videoDecoder }, summary, tone) {
   const offset = live ? offsets.live : offsets.video
   $('#videoFps').hidden = live
   $('#videoFps').textContent = Number.isFinite(fps)
@@ -180,6 +180,7 @@ function showReport(matches, { fps, estimated, slowdown = 1, live = false, sampl
       ? ' · 1/' + slowdown + ' speed · ' + formatFps(fps * slowdown) + ' effective'
       : ' · ' + (1000 / fps).toFixed(2) + ' ms per frame')
     : 'Frame rate unavailable'
+  if (!live && audioDecoder) $('#videoFps').append(document.createElement('br'), videoDecoder + ' video · ' + audioDecoder + ' audio')
   const dialog = $('#report')
   const details = $('#matchDetails')
   details.open = false
@@ -336,11 +337,10 @@ $('#clear').onclick = () => {
 
 function state(name) {
   const idle = name === 'idle'
-  const recording = name === 'recording'
   const live = name === 'live'
   $('#capture').dataset.state = name
   $('#fitPreview').hidden = !live
-  $('#start').hidden = $('#import').hidden = !idle || liveMode
+  $('#import').hidden = !idle || liveMode
   $('#importWarning').hidden = !idle || liveMode || !isIPhone
   $('#goLive').hidden = !idle || !liveMode
   $('#autoStop').hidden = !idle || !liveMode
@@ -357,17 +357,16 @@ function state(name) {
     ? 'Pen depth in percent and microphone level in dBFS. Dots mark contact and sound.'
     : 'Flash brightness in percent and microphone level in dBFS. Dots mark flashes and tones.')
   $('#tuningCounts').hidden = !live
-  $('#finish').hidden = $('#hint').hidden = !recording
   $('#cancel').hidden = idle
   $('#notice').hidden = true
   $('nav').inert = !idle
-  $('#busy').hidden = idle || recording || live
+  $('#busy').hidden = idle || live
   $('#activity').textContent = name === 'waiting' ? 'Opening camera…' : 'Analyzing recording…'
   $('progress').hidden = name !== 'analyzing'
   $('progress').value = 0
-  $('#status').textContent = pen ? 'Pen calibration' : live ? 'Live' : recording ? 'Recording' : 'Standby'
+  $('#status').textContent = pen ? 'Pen calibration' : live ? 'Live' : 'Standby'
   $('#time').textContent = '00:00'
-  if (live || recording) showSampleBox()
+  if (live) showSampleBox()
 }
 
 function setMode(live) {
@@ -398,9 +397,8 @@ function detectionRegion(width, height) {
 
 function showSampleBox() {
   $('#editArea').classList.toggle('custom', Object.keys(defaultRegion).some(key => region[key] !== defaultRegion[key]))
-  const state = $('#capture').dataset.state
-  if (state !== 'live' && state !== 'recording') return
-  const fill = state === 'live' ? fillPreview : Boolean(previewFocus)
+  if ($('#capture').dataset.state !== 'live') return
+  const fill = fillPreview
   previewWidth = preview.videoWidth
   previewHeight = preview.videoHeight
   if (!previewWidth || !previewHeight || !viewer.clientWidth || !viewer.clientHeight) return
@@ -763,7 +761,6 @@ function setupAreaEditor() {
     image.height = ready ? Math.round(source.videoHeight * scale) : 360
     if (ready) image.getContext('2d').drawImage(source, 0, 0, image.width, image.height)
     $('#areaNote').textContent = current?.monitor ? 'Only detection changes restart the estimate. Counts are preserved.'
-      : current?.recorder ? 'Recording continues while you adjust the area.'
       : 'Saved for Live and Video. Open this panel during capture or analysis to position the box on a video frame.'
     openEditor()
   }
@@ -817,7 +814,7 @@ const advancedDialog = $('#advanced')
 let editor
 $('#advancedMode').onclick = async () => {
   try {
-    const { setupAdvanced } = await import('./advanced.mjs?v=0.83')
+    const { setupAdvanced } = await import('./advanced.mjs?v=0.85')
     if (current) return
     editor ??= setupAdvanced(processVideo, cancel)
     editor.open()
@@ -828,10 +825,9 @@ $('#advancedMode').onclick = async () => {
 $('#videoMode').onclick = () => setMode(false)
 $('#liveMode').onclick = () => setMode(true)
 
-function error(message, camera = false) {
+function error(message) {
   if (advancedDialog.open) return editor.message(message)
   $('#notice p').textContent = message
-  $('#native').hidden = !camera
   $('#notice').hidden = false
 }
 
@@ -879,11 +875,9 @@ function stopStream(stream) {
 function release(session) {
   $('#diagnostics').close()
   clearInterval(session.timer)
-  clearTimeout(session.limit)
   session.monitor?.stop()
   stopStream(session.stream)
   session.audio?.close().catch(() => {})
-  $('.meter').classList.remove('live')
   preview.srcObject = null
   preview.removeAttribute('style')
   $('#sampleBox').removeAttribute('style')
@@ -894,32 +888,9 @@ function cancel() {
   if (!current) return
   if (current.file) editor?.busy(false)
   current.abort()
-  if (current.recorder?.state === 'recording') current.recorder.stop()
   release(current)
   current = null
   state('idle')
-}
-
-function meter(session) {
-  // This meter is only for feedback. Analysis uses the recorded audio track.
-  const audio = session.audio = new AudioContext()
-  const input = audio.createMediaStreamSource(new MediaStream(session.stream.getAudioTracks()))
-  const analyser = audio.createAnalyser()
-  analyser.fftSize = 512
-  const mute = audio.createGain()
-  mute.gain.value = 0
-  input.connect(analyser).connect(mute).connect(audio.destination)
-  const data = new Uint8Array(analyser.fftSize)
-  const bars = Array.from({ length: 31 }, () => document.createElement('i'))
-  $('.meter').replaceChildren(...bars)
-  $('.meter').classList.add('live')
-  const levels = bars.map(() => 0)
-  return () => {
-    analyser.getByteTimeDomainData(data)
-    levels.shift()
-    levels.push(Math.min(1, Math.max(...data.map(x => Math.abs(x - 128))) / 25))
-    bars.forEach((bar, i) => { bar.style.height = 3 + levels[i] * 21 + 'px' })
-  }
 }
 
 function updateLive(session, readingData) {
@@ -1013,21 +984,17 @@ function startLive(session) {
   }
 }
 
-async function record(live = false, previousDetections, pen = false) {
+async function captureLive(previousDetections, pen = false) {
   const session = current = new AbortController()
-  if (live) {
-    const target = Number($('#autoStop input:checked').value)
-    session.detections = previousDetections ?? (pen ? new LivePenSession(target) : new LiveSession(target))
-  }
+  const target = Number($('#autoStop input:checked').value)
+  session.detections = previousDetections ?? (pen ? new LivePenSession(target) : new LiveSession(target))
   state('waiting')
   try {
-    if (live) {
-      // Unlock Web Audio during the tap, before awaiting the permission prompt.
-      session.audio = new AudioContext({ latencyHint: 'interactive' })
-      session.audio.resume().catch(() => {})
-    }
+    // Unlock Web Audio during the tap, before awaiting the permission prompt.
+    session.audio = new AudioContext({ latencyHint: 'interactive' })
+    session.audio.resume().catch(() => {})
     const stream = await openCapture(navigator.mediaDevices, {
-      live, camera: liveCamera, signal: session.signal,
+      live: true, camera: liveCamera, signal: session.signal,
       audio: previousDetections ? true : { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
     })
     if (session.signal.aborted) return stopStream(stream)
@@ -1039,57 +1006,24 @@ async function record(live = false, previousDetections, pen = false) {
     await preview.play()
     if (session.signal.aborted) return
     const start = performance.now()
-    let update
+    if (session.audio.state !== 'running') await session.audio.resume()
+    if (session.signal.aborted) return
+    startLive(session)
+    updateDiagnostics(session)
     session.timer = setInterval(() => {
       const seconds = Math.floor((performance.now() - start) / 1000)
       $('#time').textContent = [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, '0')).join(':')
-      update?.()
-    }, live ? 250 : 60)
-    if (live) {
-      if (session.audio.state !== 'running') await session.audio.resume()
-      if (!session.signal.aborted) {
-        startLive(session)
-        update = () => updateDiagnostics(session)
-        update()
-      }
-      return
-    }
-    const chunks = []
-    const recorder = session.recorder = new MediaRecorder(stream)
-    recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data) }
-    recorder.onerror = () => {
-      if (session.signal.aborted) return
-      cancel()
-      error('Recording failed. Try the device camera or import a saved recording.', true)
-    }
-    recorder.onstop = () => {
-      if (session.signal.aborted) return
-      release(session)
-      current = null
-      reviewVideo(new Blob(chunks, { type: chunks[0]?.type || recorder.mimeType }))
-    }
-    try { update = meter(session) } catch { /* Meter is optional. */ }
-    recorder.start()
-    state('recording')
-    session.limit = setTimeout(finish, 15000)
+      updateDiagnostics(session)
+    }, 250)
   } catch (e) {
     if (session.signal.aborted) return
     cancel()
     error(e.name === 'NotAllowedError'
       ? 'Camera or microphone access was denied. Allow both in website settings, or import a recording.'
-      : 'Couldn’t start the camera and microphone. Close other camera apps or use a saved recording.', !live)
+      : 'Couldn’t start the camera and microphone. Close other camera apps or use a saved recording.')
   }
 }
 
-function finish() {
-  if (current?.recorder?.state === 'recording') current.recorder.stop()
-}
-
-$('#start').onclick = () => {
-  if (navigator.mediaDevices?.getUserMedia && window.MediaRecorder) record()
-  else $('#camera').click()
-}
-$('#finish').onclick = finish
 function beginLive(pen) {
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
     return error('Live needs camera and microphone access. Open Syncit over HTTPS, or select Video to import a recording.')
@@ -1097,7 +1031,7 @@ function beginLive(pen) {
   if (!preview.requestVideoFrameCallback || !window.AudioContext) {
     return error('Live requires a browser with camera frame timing and Web Audio. Try an updated version of Safari.')
   }
-  record(true, null, pen)
+  captureLive(null, pen)
 }
 $('#goLive').onclick = () => beginLive(false)
 $('#startPen').onclick = () => {
@@ -1108,18 +1042,15 @@ $('#reset').onclick = () => current?.monitor?.reset()
 $('#retryMic').onclick = () => {
   const detections = current.detections
   cancel()
-  record(true, detections)
+  captureLive(detections)
 }
 $('#stopLive').onclick = finishLive
 $('#cancel').onclick = cancel
 $('#import').onclick = () => $('#file').click()
-$('#native').onclick = () => $('#camera').click()
-for (const input of [$('#file'), $('#camera')]) {
-  input.onchange = () => {
-    const file = input.files[0]
-    input.value = ''
-    if (file) reviewVideo(file, { imported: input.id === 'file' })
-  }
+$('#file').onchange = ({ target }) => {
+  const file = target.files[0]
+  target.value = ''
+  if (file) reviewVideo(file, { imported: true })
 }
 window.addEventListener('pagehide', () => {
   advancedDialog.close()

@@ -101,6 +101,11 @@ function mp4Start(view, reader) {
   const mediaScale = u32(field(box(media, 'mdhd')))
   const edits = box(tr, 'edts')
   const list = edits && box(edits, 'elst')
+  if (list && u32(list.start + 4) === 1) {
+    const wide = view.getUint8(list.start) === 1
+    const start = wide ? Number(view.getBigInt64(list.start + 16)) : view.getInt32(list.start + 12)
+    if (start > 0) return { offsetMs: 0, mediaStartMs: start * 1000 / mediaScale }
+  }
   if (list && u32(list.start + 4) >= 2) {
     const wide = view.getUint8(list.start) === 1
     const entry = list.start + 8

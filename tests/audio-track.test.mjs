@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { extractAudio } from '../src/audio-track.mjs'
 import { audioStart, mp4Reader } from '../src/timing.mjs'
-import { decodeTones } from '../src/analyze.mjs'
+import { decodeAudio, decodeTones } from '../src/analyze.mjs'
 
 const reference = readFileSync(new URL('../assets/sync-test.mp4', import.meta.url))
 
@@ -38,6 +38,66 @@ test('retries with M4A even if a failed decode detached the video buffer', async
   t.after(() => { delete globalThis.OfflineAudioContext })
   assert.deepEqual(await decodeTones(new Blob([reference])), [100])
   assert.equal(calls, 2)
+})
+
+for (const removed of [0, 2112]) {
+  test('AAC priming is applied once when the audio-only decoder removes ' + removed + ' samples', async t => {
+    const bytes = Uint8Array.from(reference).buffer
+    const view = new DataView(bytes)
+    const { track, box } = mp4Reader(view)
+    const edit = box(box(track, 'edts'), 'elst')
+    view.setUint32(edit.start + 8, 9960)
+    view.setInt32(edit.start + 12, 2112)
+    const pcm = new Float32Array(extractAudio(bytes).samples.length * 1024)
+    pcm[2112 + 4800] = 1
+    globalThis.OfflineAudioContext = class {
+      async decodeAudioData(data) {
+        const isAudio = Buffer.from(data).toString('ascii', 8, 12) === 'M4A '
+        return { sampleRate: 48000, getChannelData: () => pcm.subarray(isAudio ? removed : 4224) }
+      }
+    }
+    t.after(() => { delete globalThis.OfflineAudioContext })
+    const result = await decodeAudio(new Blob([bytes]))
+    assert.equal(result.samples.indexOf(1), 4800)
+    assert.equal(result.samples.length, 9960 * 48)
+  })
+}
+
+test('complete AAC packet output bypasses native movie decoding and retains the correct onset', async t => {
+  const bytes = Uint8Array.from(reference).buffer
+  const view = new DataView(bytes)
+  const { track, box } = mp4Reader(view)
+  const edit = box(box(track, 'edts'), 'elst')
+  view.setUint32(edit.start + 8, 9960)
+  view.setInt32(edit.start + 12, 2112)
+  globalThis.OfflineAudioContext = class {}
+  globalThis.EncodedAudioChunk = class {}
+  globalThis.AudioDecoder = class {
+    constructor({ output }) { this.output = output }
+    configure() { this.index = 0 }
+    decode() {
+      const start = this.index++ * 1024
+      this.output({
+        numberOfFrames: 1024,
+        copyTo(dest) {
+          const index = 2112 + 4800 - start
+          if (index >= 0 && index < dest.length) dest[index] = 1
+        },
+        close() {}
+      })
+    }
+    flush() {}
+    close() {}
+  }
+  t.after(() => {
+    delete globalThis.OfflineAudioContext
+    delete globalThis.EncodedAudioChunk
+    delete globalThis.AudioDecoder
+  })
+  const result = await decodeAudio(new Blob([bytes]))
+  assert.equal(result.decoder, 'AAC packets')
+  assert.equal(result.samples.indexOf(1), 4800)
+  assert.equal(result.samples.length, 9960 * 48)
 })
 
 test('reports a missing sound track separately from a decoding failure', async () => {
