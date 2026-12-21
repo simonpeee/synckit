@@ -14,6 +14,28 @@ export function markerDistanceMs(a, b) {
   return a == null || b == null ? null : Math.round(Math.abs(b - a))
 }
 
+function signedDelay(ms) {
+  const rounded = Math.round(ms)
+  return (rounded > 0 ? '+' : '') + rounded + ' ms'
+}
+
+function audioFirst(a, b, matches, previous = false) {
+  if (a == null || b == null) return false
+  // Preserve the marker roles when dragging away from a reversed pair.
+  if (a === b) return previous
+  for (const { flash, tone } of matches) {
+    if (a === flash && b === tone) return false
+    if (a === tone && b === flash) return true
+  }
+  return previous
+}
+
+export function markerReadout(a, b, matches, offset, reversed = audioFirst(a, b, matches)) {
+  if (a == null || b == null) return { delta: '', raw: '' }
+  const raw = reversed ? a - b : b - a
+  return { delta: signedDelay(raw - offset), raw: signedDelay(raw) }
+}
+
 // Search presentation timestamps rather than stepping by an average duration.
 export function frameAt(times, ms) {
   let lo = 0, hi = times.length
@@ -256,7 +278,7 @@ export function zoneFromDrag(from, to, moving) {
   })
 }
 
-export function setupAdvanced(processVideo, cancel) {
+export function setupAdvanced(processVideo, cancel, videoOffset) {
   const dialog = document.querySelector('#advanced')
   const $ = id => dialog.querySelector('#' + id)
   const video = $('editorVideo'), canvas = $('trackCanvas')
@@ -293,12 +315,16 @@ export function setupAdvanced(processVideo, cancel) {
   }
   warning.querySelector('button').onclick = () => { warning.hidden = true }
   let pins = [], gesture
+  let markerMatches = [], markerOffset, reversedMarkers = false
 
   function clearMatches() {
     penReport.close()
     document.querySelector('#penRows').replaceChildren()
     document.querySelector('#applyPen').onclick = null
     pins = []
+    markerMatches = []
+    markerOffset = undefined
+    updateMarkers()
     $('matchLayer').replaceChildren()
     results.hidden = true
     results.onclick = null
@@ -323,6 +349,9 @@ export function setupAdvanced(processVideo, cancel) {
   function showMatches(matches, offset, showReport, pen = false) {
     video.pause()
     clearMatches()
+    markerMatches = matches
+    markerOffset = offset
+    updateMarkers()
     matches.forEach((match, i) => {
       for (const kind of ['flash', 'tone']) {
         const ms = match[kind]
@@ -330,9 +359,9 @@ export function setupAdvanced(processVideo, cancel) {
         element.className = 'matchPin ' + kind
         const button = document.createElement('button')
         button.textContent = i + 1
-        const delay = Math.round(match.delay - offset)
+        const delay = signedDelay(match.delay - offset)
         const label = pen ? (kind === 'flash' ? 'contact' : 'sound') : kind
-        button.title = (pen ? 'Tap ' : 'Match ') + (i + 1) + ' · ' + label + ' at ' + clock(ms) + ' · ' + (delay > 0 ? '+' : '') + delay + ' ms'
+        button.title = (pen ? 'Tap ' : 'Match ') + (i + 1) + ' · ' + label + ' at ' + clock(ms) + ' · ' + delay
         button.setAttribute('aria-label', button.title)
         button.onclick = () => seek(ms)
         element.append(button)
@@ -413,6 +442,18 @@ export function setupAdvanced(processVideo, cancel) {
         if (!source || move.pointerId !== e.pointerId) return
         const delta = (move.clientX - e.clientX) * span / canvas.clientWidth
         marker.ms = clamp(origin + delta, start, start + span)
+        // Snap to the nearest visible detection. Shift allows precise free placement.
+        if (!move.shiftKey) {
+          const target = marker.ms
+          let nearest = 4 * span / canvas.clientWidth
+          for (const pin of pins) {
+            const gap = Math.abs(pin.ms - target)
+            if (!pin.element.hidden && gap < nearest) {
+              nearest = gap
+              marker.ms = pin.ms
+            }
+          }
+        }
         seek(marker.ms)
         updateMarkers()
       }
@@ -437,9 +478,16 @@ export function setupAdvanced(processVideo, cancel) {
       button.textContent = (ms == null ? 'Add ' : 'Go to ') + name
       button.title = ms == null ? 'Add marker ' + name + ' at playhead' : 'Go to marker ' + name + ' at ' + clock(ms)
       button.setAttribute('aria-label', button.title)
+      button.title += ' (' + name + ')'
     }
-    const distance = markerDistanceMs(markers[0].ms, markers[1].ms)
-    $('markerDelta').value = distance == null ? '' : 'Δ ' + distance + ' ms'
+    const [a, b] = markers.map(marker => marker.ms)
+    reversedMarkers = audioFirst(a, b, markerMatches, reversedMarkers)
+    const offset = markerOffset ?? videoOffset()
+    const { delta, raw } = markerReadout(a, b, markerMatches, offset, reversedMarkers)
+    $('markerDelta').value = delta ? 'Δ ' + delta : ''
+    $('markerRaw').textContent = raw ? 'Raw ' + raw : ''
+    $('markerRaw').title = raw ? 'Clip time before calibration (' + (reversedMarkers ? 'A − B' : 'B − A') + ')' : ''
+    $('markerDelta').title = raw ? 'Raw delay minus offset (' + offset + ' ms)' : ''
     placeMarkers()
   }
 
@@ -606,15 +654,17 @@ export function setupAdvanced(processVideo, cancel) {
   dialog.onkeydown = e => {
     if (!source || e.metaKey || e.ctrlKey || e.target.matches('input:not(#clipScrubber), select')) return
     if (e.altKey && e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key
     const action = {
+      a: () => $('markA').click(), b: () => $('markB').click(),
       ArrowLeft: () => step(-1, e.altKey), ArrowRight: () => step(1, e.altKey), Home: () => seek(0),
       End: () => seek(source.times.at(-1)), ' ': togglePlay, m: () => $('editorMute').click(),
       '=': () => magnify(zoom.valueAsNumber + 1), '+': () => magnify(zoom.valueAsNumber + 1),
       '-': () => magnify(zoom.valueAsNumber - 1), '0': () => magnify(0)
-    }[e.key]
+    }[key]
     if (typeof action !== 'function') return
     e.preventDefault()
-    if (!e.repeat || e.key !== ' ') action()
+    if (!e.repeat || ![' ', 'a', 'b'].includes(key)) action()
   }
 
   function reset() {

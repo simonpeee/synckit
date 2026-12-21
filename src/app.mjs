@@ -814,9 +814,9 @@ const advancedDialog = $('#advanced')
 let editor
 $('#advancedMode').onclick = async () => {
   try {
-    const { setupAdvanced } = await import('./advanced.mjs?v=0.85')
+    const { setupAdvanced } = await import('./advanced.mjs?v=0.89')
     if (current) return
-    editor ??= setupAdvanced(processVideo, cancel)
+    editor ??= setupAdvanced(processVideo, cancel, () => offsets.video)
     editor.open()
   } catch (e) {
     error('Could not open Advanced import. ' + e.message)

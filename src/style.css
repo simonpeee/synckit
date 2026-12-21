@@ -715,6 +715,7 @@ dialog .primary, dialog .secondary { margin-top: 22px; height: 52px }
 .markerControls button:first-child::before { content: ""; width: 9px; height: 12px; background: var(--marker); clip-path: polygon(0 0,100% 0,100% 100%,50% 75%,0 100%) }
 .markerControls button + button { border-left: 1px solid var(--border) }
 #markerDelta { white-space: nowrap; font-weight: 650 }
+#markerRaw { display: block; white-space: nowrap; color: var(--muted); font-size: 12px }
 .timelineMarker { position: absolute; inset: 0; pointer-events: none }
 .timelineMarker::before {
   content: ""; position: absolute; inset-block: 0; left: clamp(0px, var(--at) - 1px, 100% - 2px);

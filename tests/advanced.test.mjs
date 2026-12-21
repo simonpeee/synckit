@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { frameAt, markerDistanceMs, markerFraction, rulerTicks, stepTime, waveform, zoneFromDrag, zoomWindow } from '../src/advanced.mjs'
+import { frameAt, markerDistanceMs, markerFraction, markerReadout, rulerTicks, stepTime, waveform, zoneFromDrag, zoomWindow } from '../src/advanced.mjs'
 import { fileVideoInfo } from '../src/video-track.mjs'
 
 test('drawing a zone in either direction uses normalized picture coordinates', () => {
@@ -30,6 +30,27 @@ test('markers keep clip time while zooming and disappear outside the visible win
   assert.equal(markerFraction(500, 400, 100), 1)
   assert.equal(markerFraction(500, 501, 100), null)
   assert.equal(markerFraction(500, 300, 100), null)
+})
+
+test('paired markers use signed sound minus picture and subtract calibration once in either order', () => {
+  const matches = [{ flash: 200, tone: 185, delay: -15 }, { flash: 600, tone: 630, delay: 30 }]
+  for (const [a, b] of [[200, 185], [185, 200]]) {
+    assert.deepEqual(markerReadout(a, b, matches, -8), { delta: '-7 ms', raw: '-15 ms' })
+    assert.deepEqual(markerReadout(a, b, matches, 0), { delta: '-15 ms', raw: '-15 ms' })
+  }
+  assert.deepEqual(markerReadout(600, 630, matches, 8), { delta: '+22 ms', raw: '+30 ms' })
+  assert.deepEqual(markerReadout(600, 630, matches, 30), { delta: '0 ms', raw: '+30 ms' })
+  assert.deepEqual(markerReadout(630, 200, matches, -8), { delta: '-422 ms', raw: '-430 ms' })
+  assert.deepEqual(markerReadout(200, 185.1, matches, -8), { delta: '-7 ms', raw: '-15 ms' })
+  assert.deepEqual(markerReadout(0, 0, [], 0), { delta: '0 ms', raw: '0 ms' })
+  assert.deepEqual(markerReadout(null, 185, matches, -8), { delta: '', raw: '' })
+})
+
+test('manual marker timing is signed and raw stays independent of the Video offset', () => {
+  assert.deepEqual(markerReadout(200, 185, [], -8), { delta: '-7 ms', raw: '-15 ms' })
+  assert.deepEqual(markerReadout(200, 185, [], 8), { delta: '-23 ms', raw: '-15 ms' })
+  assert.deepEqual(markerReadout(0, 15, [], 8), { delta: '+7 ms', raw: '+15 ms' })
+  assert.deepEqual(markerReadout(120, 120, [], -8), { delta: '+8 ms', raw: '0 ms' })
 })
 
 test('marker distance handles crossing, overlap, clip start and removal', () => {

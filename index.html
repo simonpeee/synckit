@@ -18,8 +18,8 @@
     applyAppearance()
     systemDark.addEventListener('change', applyAppearance)
   </script>
-  <link rel="stylesheet" href="src/style.css?v=0.84">
-  <script type="module" src="src/app.mjs?v=0.85"></script>
+  <link rel="stylesheet" href="src/style.css?v=0.86">
+  <script type="module" src="src/app.mjs?v=0.89"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -40,7 +40,7 @@
 
   <header>
     <div class="bar">
-      <h1 class="brand"><svg><use href="#logo"/></svg><span>Syncit <small class="version">v0.85</small></span></h1>
+      <h1 class="brand"><svg><use href="#logo"/></svg><span>Syncit <small class="version">v0.89</small></span></h1>
       <nav aria-label="Tools">
         <label class="appearance" title="Appearance">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 0 0 18Z"/></svg>
@@ -439,14 +439,17 @@
       <div class="timelineBar">
         <strong>Timeline</strong><span id="editorDuration"></span>
         <div class="markerControls" data-marker="A">
-          <button id="markA">Add A</button>
+          <button id="markA" aria-keyshortcuts="A">Add A</button>
           <button id="removeA" title="Remove marker A" aria-label="Remove marker A" hidden>×</button>
         </div>
         <div class="markerControls" data-marker="B">
-          <button id="markB">Add B</button>
+          <button id="markB" aria-keyshortcuts="B">Add B</button>
           <button id="removeB" title="Remove marker B" aria-label="Remove marker B" hidden>×</button>
         </div>
-        <output id="markerDelta" aria-label="Time between markers"></output>
+        <div class="markerReading">
+          <output id="markerDelta" aria-label="Time between markers" aria-describedby="markerRaw"></output>
+          <small id="markerRaw"></small>
+        </div>
         <span class="editorShortcuts"><kbd>←</kbd> <kbd>→</kbd> Frame · Alt + arrows 1 s <kbd>Space</kbd> Play / pause</span>
         <button id="zoomOut" title="Zoom out (−)" aria-label="Zoom out">−</button>
         <input type="range" id="timelineZoom" min="0" max="10" step="0.05" value="0" aria-label="Timeline zoom">
