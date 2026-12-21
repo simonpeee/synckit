@@ -18,8 +18,8 @@
     applyAppearance()
     systemDark.addEventListener('change', applyAppearance)
   </script>
-  <link rel="stylesheet" href="src/style.css?v=0.78">
-  <script type="module" src="src/app.mjs?v=0.81"></script>
+  <link rel="stylesheet" href="src/style.css?v=0.82">
+  <script type="module" src="src/app.mjs?v=0.83"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -41,7 +41,7 @@
 
   <header>
     <div class="bar">
-      <h1 class="brand"><svg><use href="#logo"/></svg><span>Syncit <small class="version">v0.81</small></span></h1>
+      <h1 class="brand"><svg><use href="#logo"/></svg><span>Syncit <small class="version">v0.83</small></span></h1>
       <nav aria-label="Tools">
         <label class="appearance" title="Appearance">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 0 0 18Z"/></svg>
@@ -115,7 +115,7 @@
           <button id="reset">Reset</button>
         </div>
         <div class="traceKey">
-          <span>Flash <small>%</small></span>
+          <span id="traceLabel">Flash <small>%</small></span>
           <small id="graphOffset" hidden></small>
           <span>Audio <small id="micDb">≤−80 dBFS</small></span>
         </div>
@@ -175,6 +175,10 @@
 
   <dialog id="calibration" aria-labelledby="offset-heading">
     <h2 id="offset-heading">Calibration offset</h2>
+    <section id="livePenSetup">
+      <button class="primary" id="startPen">Start pen calibration</button>
+      <p class="fine">Keep the camera level. Tap a white pen straight down on a dark table inside the detection box. Pause briefly on contact. Aim for 6–10 taps, one second apart. Your saved offset is ignored.</p>
+    </section>
     <p id="offsetHelp"></p>
     <form id="offsetForm">
       <label for="offsetAmount">Measured delay (ms)</label>
@@ -314,8 +318,8 @@
     <h2 id="guide-heading">How to test sync</h2>
     <div class="dialogBody" tabindex="0" role="region" aria-labelledby="guide-heading">
       <ol>
-        <li><strong>Calibrate Live first.</strong>Clear the Calibration offset, set the tone to Any and choose 6 or 10 matches under Auto stop. Frame the point of contact in Detection Area. Tap Start live, then repeatedly snap a clapperboard shut or tap a light-coloured object on a dark surface until capture stops.</li>
-        <li><strong>Save the summary average.</strong>Under Calibration offset, enter the Average in milliseconds without the sign. Choose Late for a positive value or Early for a negative value, then tap Save offset.</li>
+        <li><strong>Calibrate Live first.</strong>Choose 6 or 10 matches under Auto stop, then Calibration offset → Start pen calibration. Film a white pen from the side against a dark table. Tap straight down once a second inside the box and pause briefly on contact. Review the estimate before applying it to Live.</li>
+        <li><strong>Alternatively, use a clapperboard.</strong>Clear the Live offset, choose Any and start a normal Live test. Snap the clapperboard shut in the detection area until capture stops. Enter the Average under Calibration offset, choosing Late for a positive value or Early for a negative value.</li>
         <li><strong>Play a test video on your TV.</strong>Choose a video with repeating flashes and tones from the YouTube playlist. Match the tone frequency in Syncit or choose Any if you’re unsure.</li>
         <li><strong>Measure from your seat.</strong>In Live, use Detection Area to frame the flash and stop after at least three matches. In Video, record or import a clip, scrub to a flash and fit the purple box over it.</li>
         <li><strong>Import the original video.</strong>For iPhone Slo-mo, use Choose File. Syncit reads frame timing automatically. A converted 30 fps export may have lost the original timing.</li>
@@ -335,8 +339,20 @@
   <dialog id="clipSettings" aria-labelledby="clipSettingsTitle">
     <h2 id="clipSettingsTitle">Analysis settings</h2>
     <form>
+      <label class="dimension">Mode
+        <select name="mode" autofocus>
+          <option value="sync">Flash and tone</option>
+          <option value="pen">Pen calibration</option>
+        </select>
+      </label>
+      <div id="penInstructions" hidden>
+        <p>Use an original 120 or 240 fps clip. Film a white pen from the side against a darker surface. Tap straight down 8–10 times, resting briefly after each tap.</p>
+        <p id="penRegion" class="fine"></p>
+        <p class="fine">Experimental · Review individual taps before changing the Video offset. Live calibration stays separate.</p>
+      </div>
+      <div id="syncControls">
       <label class="dimension">Tone frequency
-        <select name="frequency" autofocus></select>
+        <select name="frequency"></select>
       </label>
       <label class="dimension">Flash sensitivity
         <input type="range" name="flash" min="0" max="100">
@@ -351,8 +367,27 @@
         <output></output>
       </label>
       <p class="fine">Set the minimum above room noise and below the tone peaks. These settings apply only to this clip.</p>
+      </div>
       <button class="primary" type="submit">Start analysis</button>
     </form>
+  </dialog>
+  <dialog class="scrollDialog" id="penReport" aria-labelledby="penHeading">
+    <h2 id="penHeading">Pen calibration</h2>
+    <div class="dialogBody">
+      <div class="reading">
+        <b>Estimated offset</b>
+        <strong id="penOffset"></strong>
+        <span id="penCounts"></span>
+      </div>
+      <p id="penNote" class="fine"></p>
+      <table>
+        <caption>Choose a tap to inspect it on the timeline.</caption>
+        <thead><tr><th>Tap</th><th>Contact</th><th>Sound</th><th>Delay</th></tr></thead>
+        <tbody id="penRows"></tbody>
+      </table>
+      <p class="fine" id="penCurrent"></p>
+    </div>
+    <button class="primary" id="applyPen">Apply Video offset</button>
   </dialog>
   <dialog id="sloMoWarning" aria-labelledby="sloMoTitle" aria-describedby="sloMoMessage">
     <h2 id="sloMoTitle">Slo-mo timing warning</h2>

@@ -1,7 +1,9 @@
 import { analyze, defaultRegion, fitRegion, maxPlaybackSeconds, durationError, videoSizeError } from './analyze.mjs?v=0.80'
 import { fileVideoInfo, likelyConvertedSloMo } from './video-track.mjs?v=0.80'
 import { formatVideoDetails } from './metadata.mjs?v=0.59'
-import { configureCapture, correctedDelay, LiveSession, matchSummary, monitor, openCapture, previewCrop, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.81'
+import { configureCapture, correctedDelay, LiveSession, matchSummary, monitor, openCapture, previewCrop, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.83'
+import { LivePenSession, tapSummary } from './pen.mjs?v=0.83'
+import { showPenReport } from './pen-report.mjs?v=0.83'
 
 const $ = selector => document.querySelector(selector)
 const isIPhone = /\biPhone\b/i.test(navigator.userAgent)
@@ -79,16 +81,17 @@ try {
 } catch { /* Use uncorrected timing. */ }
 
 function displayOffset() {
+  $('#livePenSetup').hidden = !liveMode
   const value = offsets[liveMode ? 'live' : 'video']
   $('#offsetValue').textContent = signedMs(value)
   $('#offsetAmount').value = Math.abs(value)
   $('#offsetDirection').value = value < 0 ? '-1' : '1'
   $('#offsetHelp').textContent = liveMode
-    ? 'Clear the offset, choose Any and set Auto stop to 6 or 10 matches. Measure a known in-sync event repeatedly. Enter the summary Average without the sign and choose Late (+) or Early (−).'
+    ? 'For manual calibration, enter a known delay below. Choose Late (+) or Early (−).'
     : 'For Video, first measure a known in-sync event with the offset at zero. Enter the result and choose whether audio was early or late.'
 }
-function saveOffset(value) {
-  offsets[liveMode ? 'live' : 'video'] = value
+function saveOffset(value, mode = liveMode ? 'live' : 'video') {
+  offsets[mode] = value
   try { localStorage.setItem('synckit-offsets', JSON.stringify(offsets)) } catch {}
   displayOffset()
   $('#calibration').close()
@@ -142,11 +145,18 @@ function signedMs(ms) {
 
 function finishLive() {
   if (!current?.monitor) return
-  const { matches } = current.detections
+  const detections = current.detections
+  const { matches } = detections
   const { fps } = current.monitor.diagnostics()
   $('#sensitivityDialog').close()
   areaDialog.close()
   cancel()
+  if (detections.pen) {
+    detections.commit()
+    showPenReport({ matches, contacts: detections.flashes, sounds: detections.tones },
+      () => offsets.live, value => saveOffset(value, 'live'))
+    return
+  }
   completeReport(matches, { fps, live: true })
 }
 
@@ -338,7 +348,14 @@ function state(name) {
   $('#livePanel').hidden = $('#stopLive').hidden = !live
   $('#reference').hidden = !idle
   $('#advancedMode').disabled = $('#videoMode').disabled = $('#liveMode').disabled = !idle
-  frequency.disabled = $('#sensitivityButton').disabled = !idle && !live
+  const pen = live && current?.detections?.pen
+  frequency.disabled = $('#sensitivityButton').disabled = !idle && (!live || pen)
+  $('#traceLabel').firstChild.nodeValue = pen ? 'Pen depth ' : 'Flash '
+  $('#flashIndicator').lastChild.nodeValue = pen ? 'Contact' : 'Flash'
+  $('#toneIndicator').lastChild.nodeValue = pen ? 'Sound' : 'Tone'
+  $('#signalGraph').setAttribute('aria-label', pen
+    ? 'Pen depth in percent and microphone level in dBFS. Dots mark contact and sound.'
+    : 'Flash brightness in percent and microphone level in dBFS. Dots mark flashes and tones.')
   $('#tuningCounts').hidden = !live
   $('#finish').hidden = $('#hint').hidden = !recording
   $('#cancel').hidden = idle
@@ -348,7 +365,7 @@ function state(name) {
   $('#activity').textContent = name === 'waiting' ? 'Opening camera…' : 'Analyzing recording…'
   $('progress').hidden = name !== 'analyzing'
   $('progress').value = 0
-  $('#status').textContent = live ? 'Live' : recording ? 'Recording' : 'Standby'
+  $('#status').textContent = pen ? 'Pen calibration' : live ? 'Live' : recording ? 'Recording' : 'Standby'
   $('#time').textContent = '00:00'
   if (live || recording) showSampleBox()
 }
@@ -800,7 +817,7 @@ const advancedDialog = $('#advanced')
 let editor
 $('#advancedMode').onclick = async () => {
   try {
-    const { setupAdvanced } = await import('./advanced.mjs?v=0.80')
+    const { setupAdvanced } = await import('./advanced.mjs?v=0.83')
     if (current) return
     editor ??= setupAdvanced(processVideo, cancel)
     editor.open()
@@ -827,16 +844,22 @@ async function processVideo(file, options) {
   const workspace = advancedDialog.open ? editor : null
   workspace?.busy(true)
   try {
-    const result = await analyze(file, $('#scan'), session.signal, (progress, fps) => {
+    const progress = (progress, fps) => {
+      if (session.signal.aborted) return
       if (fps) $('#activity').textContent = 'Analyzing ' + formatFps(fps) + ' video…'
       $('progress').value = progress
       workspace?.message('Analysing… ' + Math.round(progress * 100) + '%')
-    }, options.frequency ?? frequency.value, imported ? options.importRegion : detectionRegion,
-    options.sensitivity ?? sensitivity, slowdown)
+    }
+    const pen = workspace && options.mode === 'pen'
+    const result = pen
+      ? await workspace.calibratePen(file, options.importRegion, session.signal, progress)
+      : await analyze(file, $('#scan'), session.signal, progress, options.frequency ?? frequency.value,
+          imported ? options.importRegion : detectionRegion, options.sensitivity ?? sensitivity, slowdown)
     if (!session.signal.aborted) {
       workspace?.busy(false)
       state('idle')
-      completeReport(result.matches, { ...result, slowdown }, workspace)
+      if (pen) workspace.reviewTaps(result, () => offsets.video, value => saveOffset(value, 'video'))
+      else completeReport(result.matches, { ...result, slowdown }, workspace)
     }
   } catch (e) {
     if (!session.signal.aborted) {
@@ -915,6 +938,16 @@ function updateLive(session, readingData) {
   const reading = silent ? 'No mic signal' : estimate ? Math.abs(delay) + ' ms · ' + describe(delay) : 'Listening…'
   $('#micDb').textContent = (micDb <= -80 ? '≤−80' : Math.round(micDb)) + ' dBFS'
   $('#retryMic').hidden = !silent
+  if (session.detections.pen) {
+    const { ready, offset } = tapSummary(session.detections.matches)
+    $('#liveValue').textContent = silent ? 'No mic signal' : ready ? 'Offset ' + signedMs(offset) : 'Detecting taps…'
+    $('#signals').textContent = flashes + ' contacts · ' + tones + ' sounds · ' + matched + (target ? '/' + target : '') + ' matched'
+    $('#liveHint').textContent = silent ? 'Check microphone access or restart the microphone.'
+      : session.monitor?.diagnostics().fps < 22 ? 'Frame rate too low. Try brighter lighting or calibrate with a faster camera.'
+      : ready && !target ? 'Stop live to review your Live offset.'
+      : 'Tap straight down inside the box. Keep the tip visible as it lands and pause between taps.'
+    return
+  }
   if ($('#liveValue').textContent !== reading) $('#liveValue').textContent = reading
   $('#tuningCounts').textContent = $('#signals').textContent = flashes + (flashes === 1 ? ' flash' : ' flashes') + ' · ' +
     tones + (tones === 1 ? ' tone' : ' tones') + ' · ' + matched + (target ? '/' + target : '') + ' matched'
@@ -963,10 +996,11 @@ function startLive(session) {
   const { audio, stream } = session
   state('live')
   liveCamera = trackSettings(stream.getVideoTracks()[0])
-  $('#graphOffset').hidden = !offsets.live
-  $('#graphOffset').textContent = offsets.live ? 'Offset ' + signedMs(offsets.live) : ''
+  const offset = session.detections.pen ? 0 : offsets.live
+  $('#graphOffset').hidden = !offset
+  $('#graphOffset').textContent = offset ? 'Offset ' + signedMs(offset) : ''
   session.monitor = monitor(preview, audio, stream, frequency.value,
-    reading => updateLive(session, reading), signalGraph($('#signalGraph'), sensitivity, offsets.live),
+    reading => updateLive(session, reading), signalGraph($('#signalGraph'), sensitivity, offset),
     detectionRegion, sensitivity, session.detections)
   const interrupted = () => {
     if (current !== session) return
@@ -979,9 +1013,12 @@ function startLive(session) {
   }
 }
 
-async function record(live = false, previousDetections) {
+async function record(live = false, previousDetections, pen = false) {
   const session = current = new AbortController()
-  if (live) session.detections = previousDetections ?? new LiveSession(Number($('#autoStop input:checked').value))
+  if (live) {
+    const target = Number($('#autoStop input:checked').value)
+    session.detections = previousDetections ?? (pen ? new LivePenSession(target) : new LiveSession(target))
+  }
   state('waiting')
   try {
     if (live) {
@@ -1053,14 +1090,19 @@ $('#start').onclick = () => {
   else $('#camera').click()
 }
 $('#finish').onclick = finish
-$('#goLive').onclick = () => {
+function beginLive(pen) {
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
     return error('Live needs camera and microphone access. Open Syncit over HTTPS, or select Video to import a recording.')
   }
   if (!preview.requestVideoFrameCallback || !window.AudioContext) {
     return error('Live requires a browser with camera frame timing and Web Audio. Try an updated version of Safari.')
   }
-  record(true)
+  record(true, null, pen)
+}
+$('#goLive').onclick = () => beginLive(false)
+$('#startPen').onclick = () => {
+  $('#calibration').close()
+  beginLive(true)
 }
 $('#reset').onclick = () => current?.monitor?.reset()
 $('#retryMic').onclick = () => {

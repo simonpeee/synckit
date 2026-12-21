@@ -1,4 +1,5 @@
 import { lightSampler } from './analyze.mjs?v=0.80'
+import { penSampler } from './pen.mjs?v=0.83'
 import { detectFlashes, matchPulses, median, toneMeter, toneOnsets, updateSnapshot } from './detector.mjs?v=0.59'
 
 const defaultFps = 60
@@ -264,12 +265,13 @@ export function monitor(video, audio, stream, frequency, update, draw, region, s
   const mute = audio.createGain()
   mute.gain.value = 0
   input.connect(analyser).connect(mute).connect(audio.destination)
-  const sampleLight = lightSampler(video, region)
+  const sampleLight = session.pen ? penSampler(region) : lightSampler(video, region)
   const rate = audio.sampleRate
   const samples = new Float32Array(analyser.fftSize)
   let toneSensitivity = sensitivity.tone
   let minimumDb = sensitivity.minimumDb
-  let meter = toneMeter(rate, frequency, toneSensitivity, minimumDb)
+  const size = Math.round(rate / 1000)
+  let meter = session.pen ? { size, stepMs: size * 1000 / rate } : toneMeter(rate, frequency, toneSensitivity, minimumDb)
   const levels = []
   const micLevels = []
   const frames = []
@@ -291,7 +293,10 @@ export function monitor(video, audio, stream, frequency, update, draw, region, s
     // Camera capture time is optional. Preview presentation is the fallback.
     const stamp = timing.record(now, metadata)
     const timeMs = audio.currentTime * 1000 + stamp - performance.now()
-    frames.push({ timeMs, light: sampleLight() })
+    if (session.pen) {
+      const tip = sampleLight(video)
+      frames.push({ timeMs, ...tip, light: tip ? tip.y * 255 / 239 : 0 })
+    } else frames.push({ timeMs, light: sampleLight() })
     while (frames.length && frames[0].timeMs < timeMs - bufferMs) frames.shift()
     callback = video.requestVideoFrameCallback(captureFrame)
   }
@@ -320,19 +325,19 @@ export function monitor(video, audio, stream, frequency, update, draw, region, s
     if (toneSensitivity !== sensitivity.tone || minimumDb !== sensitivity.minimumDb) {
       toneSensitivity = sensitivity.tone
       minimumDb = sensitivity.minimumDb
-      meter = toneMeter(rate, frequency, toneSensitivity, minimumDb)
+      if (!session.pen) meter = toneMeter(rate, frequency, toneSensitivity, minimumDb)
     }
     while (cursor + meter.size <= end) {
       const rms = micLevel(data, cursor - first, meter.size)
       peak = Math.max(peak, rms)
       micLevels.push(rms)
-      levels.push(meter.level(data, cursor - first))
+      if (!session.pen) levels.push(meter.level(data, cursor - first))
       cursor += meter.size
     }
     const limit = Math.ceil(bufferMs / meter.stepMs)
-    if (levels.length > limit) {
-      micLevels.splice(0, levels.length - limit)
-      levels.splice(0, levels.length - limit)
+    if (micLevels.length > limit) {
+      micLevels.splice(0, micLevels.length - limit)
+      if (!session.pen) levels.splice(0, levels.length - limit)
     }
   }
 
@@ -367,10 +372,10 @@ export function monitor(video, audio, stream, frequency, update, draw, region, s
       analyser.getFloatTimeDomainData(samples)
       consume(samples, Math.round(audio.currentTime * rate))
     }
-    const origin = (cursor - levels.length * meter.size) * 1000 / rate
+    const origin = (cursor - micLevels.length * meter.size) * 1000 / rate
     if (now - lastUpdate >= 75) {
       lastUpdate = now
-      const tones = toneOnsets(levels, meter.stepMs, toneSensitivity).map(ms => ms + origin)
+      const tones = session.pen ? [] : toneOnsets(levels, meter.stepMs, toneSensitivity).map(ms => ms + origin)
       reading = session.read(frames, tones, nowMs, sensitivity.flash, {
         levels: micLevels, origin, stepMs: meter.stepMs, minimumDb, frequency
       })
@@ -391,7 +396,7 @@ export function monitor(video, audio, stream, frequency, update, draw, region, s
     clearWindow,
     reset: () => clearWindow(true),
     setFrequency(next) {
-      if (next === frequency) return
+      if (session.pen || next === frequency) return
       frequency = next
       meter = toneMeter(rate, frequency, toneSensitivity, minimumDb)
       // Levels from the previous pitch cannot be used to match this one.
@@ -528,7 +533,7 @@ export function signalGraph(canvas, sensitivity, offsetMs = 0, halfSpanMs = 0) {
     }
     for (const ms of reading.flashTimes) {
       if (ms < startMs) continue
-      const frame = frames.find(item => item.timeMs === ms)
+      const frame = frames.find(item => item.timeMs >= ms)
       if (frame) mark(ms, lightY(frame), flash)
     }
     for (const ms of reading.toneTimes) {

@@ -79,6 +79,12 @@ Flash, tone and match totals accumulate throughout the session until you tap **R
 
 The live graph shows the last four seconds, with the newest samples on the right. Purple uses the left axis for brightness in the selected detection area (0–100%). Pink uses the right axis for microphone level (−80 to 0 dBFS, relative to digital full scale). The mic line responds to all sound. The numeric readout holds the highest short-window level for half a second. Dots mark detected flashes and matching tones. A pink dot to the right of its purple partner means audio arrived late. **Reset** clears both traces.
 
+#### Live pen calibration
+
+Select **Live → Calibration offset → Start pen calibration**. Auto stop uses the existing 6, 10 or Manual setting. Hold the camera level and stationary. Frame the vertical path of a white pen and its contact point on a dark table inside the detection area. Aim for at least 30 measured fps. Tap straight down once per second, pausing briefly on the table. Move more slowly if the pen crosses the box in fewer than two frames.
+
+The graph shows pen depth and microphone level. Adjust **Min level** above room noise. The saved offset and tone frequency are ignored. Stop to review the raw median or let Auto stop finish. Applying requires at least six consistent taps and changes only the Live offset. Repeat after changing camera or microphone. Browser buffering can affect the result.
+
 #### Live diagnostics
 
 Tap **Diagnostics** below the graph while measuring. **Video timestamp** shows whether Live uses camera capture time, preview submission time or callback time. **Unavailable** means the browser supplied insufficient data.
@@ -111,6 +117,15 @@ On displays at least 800 CSS pixels wide, select **Advanced import**. Drop a vid
 - Matching numbers mark flash and tone onsets at their original clip times. Click a number to seek, or zoom in to separate nearby labels. Hover for the delay with the Video calibration offset applied.
 
 Frame stepping uses presentation timestamps, including variable-rate footage. When the browser cannot read the frame table, the editor labels frame positions as approximate and uses the reported rate or 30 fps.
+
+#### Pen calibration (experimental)
+
+1. Record an original 120 or 240 fps MOV or MP4 with a stationary camera facing a darker table from the side. Keep the camera level. Tap the white end of a pen straight down 8–10 times, about one second apart. Let it rest briefly after each tap.
+2. Open the clip in **Advanced import**. With the full frame selected, tracking uses the central 40% of the width and 35–80% of the height. For an off-centre pen, draw a box around its descent and include some space below the contact point. Keep other bright objects outside the box.
+3. Choose **Analyse → Pen calibration → Detect taps**. This requires WebCodecs support for the clip. Syncit estimates contact from vertical motion and the resting height after each tap. It rejects sideways approaches and pairs contacts with distinct audio attacks within 300 ms.
+4. Select a tap to inspect it on the timeline. **Results** reopens the review. The proposed Video offset is the median raw audio delay after excluding taps more than one frame from the median. Applying requires six consistent taps and at least 75% of matches. Repeat to check consistency, especially for estimates below one frame. Motion blur and sound travel can bias the estimate.
+
+Applying replaces the Video offset only. Pen measurements do not enter test history.
 
 ### iPhone Slo-mo
 

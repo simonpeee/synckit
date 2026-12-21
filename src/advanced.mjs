@@ -1,5 +1,7 @@
 import { clipPosition, decodeAudio, durationError, fitRegion, frameStamp, maxPlaybackSeconds, videoSizeError } from './analyze.mjs?v=0.80'
 import { fileVideoInfo, likelyConvertedSloMo } from './video-track.mjs?v=0.80'
+import { calibratePen } from './pen.mjs?v=0.83'
+import { showPenReport } from './pen-report.mjs?v=0.83'
 
 const clamp = (value, low, high) => Math.max(low, Math.min(value, high))
 
@@ -268,6 +270,17 @@ export function setupAdvanced(processVideo, cancel) {
   const warningDialog = document.querySelector('#sloMoWarning')
   const settings = document.querySelector('#clipSettings')
   const form = settings.querySelector('form')
+  const penReport = document.querySelector('#penReport')
+  const mode = form.elements.mode
+  mode.onchange = () => {
+    const pen = mode.value === 'pen'
+    document.querySelector('#syncControls').hidden = pen
+    document.querySelector('#penInstructions').hidden = !pen
+    document.querySelector('#penRegion').textContent = zone.hidden
+      ? 'Tracking the centre of the picture. For an off-centre pen, close this dialog and draw a box around its vertical path and contact point.'
+      : 'Tracking your selection. Include the approach and contact point, with a little space below the table surface.'
+    form.querySelector('button').textContent = pen ? 'Detect taps' : 'Start analysis'
+  }
   const frequency = document.querySelector('#frequency')
   const sliders = form.querySelectorAll('input[type="range"]')
   for (const option of frequency.options) form.elements.frequency.add(option.cloneNode(true))
@@ -282,6 +295,9 @@ export function setupAdvanced(processVideo, cancel) {
   let pins = [], gesture
 
   function clearMatches() {
+    penReport.close()
+    document.querySelector('#penRows').replaceChildren()
+    document.querySelector('#applyPen').onclick = null
     pins = []
     $('matchLayer').replaceChildren()
     results.hidden = true
@@ -304,7 +320,7 @@ export function setupAdvanced(processVideo, cancel) {
       label.style.left = clamp(-14, -x, width - x - 28) + 'px'
     }
   }
-  function showMatches(matches, offset, showReport) {
+  function showMatches(matches, offset, showReport, pen = false) {
     video.pause()
     clearMatches()
     matches.forEach((match, i) => {
@@ -315,7 +331,8 @@ export function setupAdvanced(processVideo, cancel) {
         const button = document.createElement('button')
         button.textContent = i + 1
         const delay = Math.round(match.delay - offset)
-        button.title = 'Match ' + (i + 1) + ' · ' + kind + ' at ' + clock(ms) + ' · ' + (delay > 0 ? '+' : '') + delay + ' ms'
+        const label = pen ? (kind === 'flash' ? 'contact' : 'sound') : kind
+        button.title = (pen ? 'Tap ' : 'Match ') + (i + 1) + ' · ' + label + ' at ' + clock(ms) + ' · ' + (delay > 0 ? '+' : '') + delay + ' ms'
         button.setAttribute('aria-label', button.title)
         button.onclick = () => seek(ms)
         element.append(button)
@@ -330,6 +347,15 @@ export function setupAdvanced(processVideo, cancel) {
       showReport()
     }
     results.hidden = false
+  }
+  function reviewTaps(result, currentOffset, applyOffset) {
+    const open = () => showPenReport(result, currentOffset, applyOffset, ms => {
+      seek(ms)
+      magnify(Math.log2(source.duration / 500))
+      moveWindow(ms - span / 2)
+    })
+    showMatches(result.matches, 0, open, true)
+    open()
   }
   function setZone(region) {
     if (pins.length || !results.hidden) clearMatches()
@@ -709,6 +735,8 @@ export function setupAdvanced(processVideo, cancel) {
   $('inspectClip').onclick = () => {
     if (analyzing) return cancel()
     if (!video.paused) togglePlay()
+    mode.value = source.settings?.mode ?? 'sync'
+    mode.onchange()
     form.elements.frequency.value = source.settings?.frequency ?? frequency.value
     for (const slider of sliders) {
       slider.value = source.settings?.sensitivity[slider.name] ?? document.getElementById(slider.name + 'Sensitivity').value
@@ -721,7 +749,7 @@ export function setupAdvanced(processVideo, cancel) {
     if (!source || analyzing) return
     const sensitivity = {}
     for (const slider of sliders) sensitivity[slider.name] = slider.valueAsNumber
-    source.settings = { frequency: form.elements.frequency.value, sensitivity }
+    source.settings = { mode: mode.value, frequency: form.elements.frequency.value, sensitivity }
     settings.close()
     processVideo(source.file, { imported: true, slowdown: 1, importRegion: source.region, ...source.settings })
   }
@@ -746,6 +774,8 @@ export function setupAdvanced(processVideo, cancel) {
       message(active ? 'Analysing…' : '')
     },
     showMatches,
+    calibratePen,
+    reviewTaps,
     message
   }
 }

@@ -124,6 +124,18 @@ main {
 #clipSettings .dimension:first-child { display: flex; margin: 14px 0 6px }
 #clipSettings input { width: 100% }
 #clipSettings [name="tone"] { accent-color: #f02c79 }
+#penReport { width: min(510px, 100% - 32px) }
+#penReport .dialogBody { padding-right: 8px }
+#penReport .reading { padding: 15px; gap: 3px }
+#penReport table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums }
+#penReport caption { text-align: left; padding: 8px 0 12px }
+#penReport :is(th, td) { text-align: right; border-bottom: 1px solid var(--border); padding-block: 4px }
+#penReport :is(th, td):first-child { text-align: left }
+#penReport th { color: var(--muted) }
+#penRows button { color: var(--purple); background: var(--track); min-width: 42px; min-height: 30px; border-radius: 7px }
+#penRows button:hover { text-decoration: underline }
+#penRows .excluded { color: var(--threshold) }
+#applyPen:disabled { opacity: .6; cursor: default }
 #sensitivityDialog .dimension { display: grid; grid-template-columns: 44px 1fr 45px }
 #toneSensitivity { accent-color: #008279 }
 .dimension.threshold { font-size: 14px; gap: 8px; color: var(--threshold) }
