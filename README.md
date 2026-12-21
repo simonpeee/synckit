@@ -83,7 +83,8 @@ The live graph shows the last four seconds, with the newest samples on the right
 
 Tap **Diagnostics** below the graph while measuring. **Video timestamp** shows whether Live uses camera capture time, preview submission time or callback time. **Unavailable** means the browser supplied insufficient data.
 
-- **Observed rate** measures frames sampled by the app. Compare it with the camera track rate. **Frame jitter** is the standard deviation of frame intervals. Both use the last two seconds, as does the average **Capture to preview** delay.
+- Live and in-app recording request the camera’s maximum advertised frame rate after opening it. If the browser rejects that rate, Syncit tries a flexible request or keeps the working stream. The supported width, height and FPS ranges are independent. Their maxima may require different camera modes.
+- **Requested FPS** is the target. **Configured FPS** is the rate reported by the camera track. **Measured FPS** counts the frames Syncit samples, which can be fewer if preview delivery is slower. **Frame jitter** is the standard deviation of frame intervals. Both measurements use the last two seconds, as does the average **Capture to preview** delay.
 - **Missed by app** counts gaps in the browser’s presented frame sequence. **Browser drops** counts frames the player reports dropping. These counters restart on **Reset** or when the camera reopens.
 - **Audio clock** shows which Web Audio timing source is active. Reported mic latency is an estimate from the input track. Diagnostics do not change the measured A/V offset.
 

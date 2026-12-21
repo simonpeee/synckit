@@ -1,7 +1,7 @@
 import { analyze, defaultRegion, fitRegion, maxPlaybackSeconds, durationError, videoSizeError } from './analyze.mjs?v=0.80'
 import { fileVideoInfo, likelyConvertedSloMo } from './video-track.mjs?v=0.80'
 import { formatVideoDetails } from './metadata.mjs?v=0.59'
-import { correctedDelay, LiveSession, matchSummary, monitor, openCapture, previewCrop, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.80'
+import { configureCapture, correctedDelay, LiveSession, matchSummary, monitor, openCapture, previewCrop, previewLayout, signalGraph, trackSettings } from './live.mjs?v=0.81'
 
 const $ = selector => document.querySelector(selector)
 const isIPhone = /\biPhone\b/i.test(navigator.userAgent)
@@ -934,8 +934,16 @@ function updateDiagnostics(session, opening = false) {
   const fps = format(stats.fps, ' fps', 1)
   $('#frameSummary').textContent = stats.fps ? fps : ''
   if (!opening && !$('#diagnostics').open) return
+  const { capabilities, requestedFps, rejected } = session.capture
+  const range = limits => Number.isFinite(limits?.min) && Number.isFinite(limits?.max)
+    ? limits.min + '–' + limits.max + ' px' : 'Unavailable'
+  $('#diagWidth').textContent = range(capabilities.width)
+  $('#diagHeight').textContent = range(capabilities.height)
+  $('#diagMinFps').textContent = format(capabilities.frameRate?.min, ' fps', 2)
+  $('#diagMaxFps').textContent = format(capabilities.frameRate?.max, ' fps', 2)
+  $('#diagRequested').textContent = format(requestedFps, ' fps', 2) + (rejected ? ' (rejected)' : '')
   $('#diagSize').textContent = preview.videoWidth ? preview.videoWidth + ' × ' + preview.videoHeight : 'Unavailable'
-  $('#diagRate').textContent = format(trackSettings(session.stream.getVideoTracks()[0]).frameRate, ' fps', 1)
+  $('#diagRate').textContent = format(trackSettings(session.stream.getVideoTracks()[0]).frameRate, ' fps', 2)
   $('#diagFps').textContent = fps
   $('#diagSource').textContent = stats.source ?? 'Unavailable'
   $('#diagDelay').textContent = format(stats.previewMs, ' ms', 1)
@@ -987,6 +995,8 @@ async function record(live = false, previousDetections) {
     })
     if (session.signal.aborted) return stopStream(stream)
     session.stream = stream
+    session.capture = await configureCapture(stream.getVideoTracks()[0], session.signal)
+    if (session.signal.aborted) return
     preview.muted = true
     preview.srcObject = new MediaStream(stream.getVideoTracks())
     await preview.play()

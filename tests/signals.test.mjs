@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { detectTones, toneMeter } from '../src/detector.mjs'
-import { FrameTiming, LiveSession, micLevel, monitor, openCapture, playbackCounts, previewCrop, previewLayout, signalGraph, toneDb, trackSettings } from '../src/live.mjs'
+import { configureCapture, FrameTiming, LiveSession, micLevel, monitor, openCapture, playbackCounts, previewCrop, previewLayout, signalGraph, toneDb, trackSettings } from '../src/live.mjs'
 import { fitRegion, defaultRegion, lightSampler } from '../src/analyze.mjs'
 
 test('Live and summary plots shift the mic trace and marker together while keeping the flash fixed', t => {
@@ -66,6 +66,60 @@ test('missing camera metadata uses the active fallback without inventing latency
   assert.deepEqual(timing.read(51), { source: 'callback', missed: null })
   timing.record(70, { captureTime: 60, presentationTime: 60 })
   assert.equal(timing.read(71).previewMs, 0)
+})
+
+test('capture requests the advertised maximum and retains camera framing preferences', async () => {
+  const capabilities = { frameRate: { min: 1, max: 239.76 }, width: { min: 320, max: 1920 }, height: { min: 240, max: 1080 } }
+  const constraints = { width: { ideal: 1280 }, aspectRatio: { ideal: 16 / 9 }, frameRate: { ideal: 60 } }
+  const requests = []
+  const result = await configureCapture({
+    getCapabilities: () => capabilities, getConstraints: () => constraints,
+    applyConstraints: request => requests.push(request)
+  })
+  assert.deepEqual(requests, [{ ...constraints, frameRate: { exact: 239.76 } }])
+  assert.deepEqual(result, { capabilities, requestedFps: 239.76 })
+})
+
+test('a camera already at its maximum keeps the initial request and avoids restarting', async () => {
+  let calls = 0
+  const result = await configureCapture({
+    getConstraints: () => ({ frameRate: 30 }),
+    getCapabilities: () => ({ frameRate: { max: 20 } }),
+    getSettings: () => ({ frameRate: 20 }),
+    applyConstraints() { calls++ }
+  })
+  assert.equal(calls, 0)
+  assert.equal(result.requestedFps, 30)
+})
+
+test('capture falls back to an ideal rate on rejection unless cancelled', async () => {
+  for (const abort of [true, false]) {
+    const controller = new AbortController()
+    const requests = []
+    const capture = await configureCapture({
+      getCapabilities: () => ({ frameRate: { max: 120 } }),
+      applyConstraints({ frameRate }) {
+        requests.push(frameRate)
+        if (abort) controller.abort()
+        if (frameRate.exact) throw new DOMException('Unsupported', 'OverconstrainedError')
+      }
+    }, controller.signal)
+    assert.deepEqual(requests, abort ? [{ exact: 120 }] : [{ exact: 120 }, { ideal: 120 }])
+    assert.equal(Boolean(capture.rejected), abort)
+  }
+})
+
+test('unavailable capabilities and rejected requests leave the initial stream usable', async () => {
+  const capture = await configureCapture({
+    getCapabilities() { throw Error('Unavailable') },
+    getConstraints: () => ({ frameRate: { ideal: 30 } })
+  })
+  assert.deepEqual(capture, { capabilities: {}, requestedFps: 30 })
+  const rejected = await configureCapture({
+    getCapabilities: () => ({ frameRate: { max: 120 } }),
+    applyConstraints() { throw Error('Unavailable') }
+  })
+  assert.equal(rejected.rejected, true)
 })
 
 test('reopening Live prefers the previous camera and sensor format even for a portrait preview', async () => {

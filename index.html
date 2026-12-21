@@ -19,7 +19,7 @@
     systemDark.addEventListener('change', applyAppearance)
   </script>
   <link rel="stylesheet" href="src/style.css?v=0.78">
-  <script type="module" src="src/app.mjs?v=0.80"></script>
+  <script type="module" src="src/app.mjs?v=0.81"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -41,7 +41,7 @@
 
   <header>
     <div class="bar">
-      <h1 class="brand"><svg><use href="#logo"/></svg><span>Syncit <small class="version">v0.80</small></span></h1>
+      <h1 class="brand"><svg><use href="#logo"/></svg><span>Syncit <small class="version">v0.81</small></span></h1>
       <nav aria-label="Tools">
         <label class="appearance" title="Appearance">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 0 0 18Z"/></svg>
@@ -191,13 +191,19 @@
     </form>
   </dialog>
 
-  <dialog id="diagnostics" aria-labelledby="diagnostics-heading">
+  <dialog class="scrollDialog" id="diagnostics" aria-labelledby="diagnostics-heading">
     <h2 id="diagnostics-heading">Live diagnostics</h2>
+    <div class="dialogBody">
     <h3>Video</h3>
     <dl>
       <dt>Resolution</dt><dd id="diagSize"></dd>
-      <dt>Track frame rate</dt><dd id="diagRate"></dd>
-      <dt>Observed rate</dt><dd id="diagFps"></dd>
+      <dt>Supported width</dt><dd id="diagWidth"></dd>
+      <dt>Supported height</dt><dd id="diagHeight"></dd>
+      <dt>Minimum FPS</dt><dd id="diagMinFps"></dd>
+      <dt>Maximum FPS</dt><dd id="diagMaxFps"></dd>
+      <dt>Requested FPS</dt><dd id="diagRequested"></dd>
+      <dt>Configured FPS</dt><dd id="diagRate"></dd>
+      <dt>Measured FPS</dt><dd id="diagFps"></dd>
       <dt>Video timestamp</dt><dd id="diagSource"></dd>
       <dt>Capture to preview</dt><dd id="diagDelay"></dd>
       <dt>Frame jitter</dt><dd id="diagJitter"></dd>
@@ -212,6 +218,7 @@
       <dt>Reported mic latency</dt><dd id="diagMic"></dd>
     </dl>
     <p class="fine">Mic latency is a browser estimate. Live uses the audio processing clock. These figures don’t adjust your sync result.</p>
+    </div>
   </dialog>
 
   <dialog id="sensitivityDialog" aria-labelledby="sensitivity-heading">

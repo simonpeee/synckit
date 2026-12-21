@@ -1,10 +1,12 @@
 import { lightSampler } from './analyze.mjs?v=0.80'
 import { detectFlashes, matchPulses, median, toneMeter, toneOnsets, updateSnapshot } from './detector.mjs?v=0.59'
 
+const defaultFps = 60
+
 export async function openCapture(devices, { live, camera, audio, signal }) {
   const video = {
     facingMode: { ideal: 'environment' },
-    width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 },
+    width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: defaultFps },
     ...(live && { aspectRatio: { ideal: 16 / 9 } })
   }
   if (live && camera) {
@@ -29,6 +31,34 @@ export async function openCapture(devices, { live, camera, audio, signal }) {
     }
   }
   return devices.getUserMedia({ video, audio })
+}
+
+// Camera capabilities are available after permission. Keep the original stream
+// and its framing preferences if the fastest format can't be negotiated.
+export async function configureCapture(track, signal) {
+  let capabilities = {}
+  try { capabilities = track.getCapabilities?.() ?? {} } catch { /* Optional on older browsers. */ }
+  let constraints = {}
+  try { constraints = track.getConstraints?.() ?? {} } catch { /* Use the initial target. */ }
+  const rate = constraints.frameRate
+  const capture = { capabilities, requestedFps: Number.isFinite(rate) ? rate : rate?.ideal ?? defaultFps }
+  const max = capabilities.frameRate?.max
+  if (!Number.isFinite(max) || max <= 0 || !track.applyConstraints || signal?.aborted) return capture
+  if (trackSettings(track).frameRate === max) return capture
+  capture.requestedFps = max
+  try {
+    await track.applyConstraints({ ...constraints, frameRate: { exact: max } })
+  } catch (error) {
+    // The advertised maximum may only be attainable at a different resolution.
+    if (error?.name === 'OverconstrainedError' && !signal?.aborted) {
+      try {
+        await track.applyConstraints({ ...constraints, frameRate: { ideal: max } })
+        return capture
+      } catch { /* The original track remains usable. */ }
+    }
+    capture.rejected = true
+  }
+  return capture
 }
 
 // Scale the picture uniformly and keep the flash area in view when cropping.
